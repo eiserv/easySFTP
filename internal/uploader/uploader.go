@@ -123,9 +123,9 @@ func Run(ctx context.Context, cfg *config.Config, log Logger) (*Stats, error) {
 			endScan()
 			return stats, err
 		}
-		if p.skippedNonRegular > 0 {
+		if len(p.nonRegular) > 0 {
 			log.Warningf("skipped %d non-regular file(s) (symlinks, sockets, …) under %s: SFTP uploads regular files only",
-				p.skippedNonRegular, pair.Local)
+				len(p.nonRegular), pair.Local)
 		}
 		plans = append(plans, p)
 	}

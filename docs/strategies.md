@@ -87,6 +87,18 @@ Notes:
   deployment's `clean` target is *not* refused: `clean` is documented to
   wipe everything under its target. The run still warns about it, because
   what the sync keeps is then decided by run order.
+- **Excluding a deployed file leaves it on the server.** A file a previous sync
+  uploaded that an `exclude` pattern now matches still exists locally, so it
+  is not deleted: it is dropped from the manifest and the run logs one line
+  ("no longer managing ..."). This is what makes "deploy `config.php` from
+  the repository, then exclude it and edit it on the server" safe, and it is
+  the rsync `--delete` default (rsync deletes excluded files only with
+  `--delete-excluded`). The same applies to a file that became a symlink or
+  another non-regular file locally, which is skipped with a warning. To
+  remove such a file from the server, delete it there, or delete it locally
+  *before* adding the exclude. One exception: an excluded entry that is in
+  the way of the upload (a directory that has become a file locally) is still
+  removed, because the upload cannot succeed otherwise.
 - The manifest trusts itself: a file changed *on the server* out of band is not
   re-detected until its local content changes. Run `clean` once to reset.
 - Directories left empty by deletions are pruned automatically.
