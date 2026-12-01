@@ -492,8 +492,31 @@ func loadInline(cfg *Config, get func(string) string) error {
 		return fmt.Errorf("easySFTP could not determine what to deploy.\n\nAdd both:\n\n  source: dist\n  target: /var/www/html\n\nFor multiple deployments, use a config file:\n\n  config: .github/easysftp.yml")
 	}
 	cfg.Uploads = []UploadPair{{Local: source, Remote: target, Strategy: strategy}}
-	cfg.IgnoreLines = splitLines(os.Getenv(envPrefix + "EXCLUDE"))
+	cfg.IgnoreLines = splitExcludeLines(os.Getenv(envPrefix + "EXCLUDE"))
 	return nil
+}
+
+// splitExcludeLines splits the inline exclude input into one pattern per
+// line. Unlike splitLines it leaves the end of every line alone, because
+// trailing whitespace means something in gitignore syntax: an escaped
+// trailing space is a literal one, a tab is a name character, and only an
+// unescaped trailing space is dropped, which the matcher already does the
+// way git does. Trimming here turned the documented "foo\ " into a lone
+// trailing backslash that fails the run, and "bar<TAB>" into a pattern for
+// a different file (issue #355); the config file's list entries never went
+// through that trim. The start of a line is still trimmed, which is what a
+// YAML block scalar's indentation leaves behind, and blank lines and
+// comments are skipped as before.
+func splitExcludeLines(s string) []string {
+	var out []string
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimLeft(strings.TrimSuffix(line, "\r"), " \t")
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 func (c *Config) validate() error {

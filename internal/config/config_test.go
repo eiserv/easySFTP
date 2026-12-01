@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -126,6 +127,27 @@ func TestLoadInlineModeAndExclude(t *testing.T) {
 	want := []string{"*.map", "node_modules/"}
 	if len(cfg.IgnoreLines) != len(want) || cfg.IgnoreLines[0] != want[0] || cfg.IgnoreLines[1] != want[1] {
 		t.Errorf("expected exclude lines %v, got %v", want, cfg.IgnoreLines)
+	}
+}
+
+// TestLoadInlineExcludeKeepsLineEnds pins issue #355: the end of an inline
+// exclude line reaches the gitignore matcher untouched, because trailing
+// whitespace is part of gitignore syntax. An escaped trailing space must
+// stay escaped (trimmed, it became a lone backslash that failed the run), a
+// trailing tab is a name character, and unescaped trailing spaces are left
+// for the matcher, which drops them the way git does. Leading indentation,
+// blank lines and comments are still removed here.
+func TestLoadInlineExcludeKeepsLineEnds(t *testing.T) {
+	setBaseEnv(t)
+	t.Setenv("EASYSFTP_EXCLUDE", "foo\\ \r\nbar\t\n  *.log  \n\t\n  # comment\n")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"foo\\ ", "bar\t", "*.log  "}
+	if !reflect.DeepEqual(cfg.IgnoreLines, want) {
+		t.Errorf("exclude lines = %q, want %q", cfg.IgnoreLines, want)
 	}
 }
 
