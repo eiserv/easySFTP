@@ -423,6 +423,44 @@ advanced:
 	}
 }
 
+// A pinned advanced.request_concurrency is bounded (issue #357): every file in
+// flight starts one pkg/sftp worker per request slot, so an unbounded number
+// is unbounded memory. The maximum itself loads, one past it is refused with
+// the reason, and "auto" is untouched by the bound.
+func TestLoadConfigModeRequestConcurrencyIsBounded(t *testing.T) {
+	for _, tc := range []struct {
+		value   string
+		wantErr bool
+		want    int
+	}{
+		{fmt.Sprint(MaxRequestConcurrency), false, MaxRequestConcurrency},
+		{fmt.Sprint(MaxRequestConcurrency + 1), true, 0},
+		{"auto", false, defaultRequestConcurrency},
+	} {
+		setConfigModeEnv(t, fmt.Sprintf(`version: 3
+connection:
+  host: sftp.example.com
+  username: deploy
+  host_key: SHA256:abc
+deployments:
+  website:
+    source: ./dist/
+    target: /www/
+advanced:
+  request_concurrency: %s
+`, tc.value))
+		cfg, err := Load()
+		switch {
+		case tc.wantErr && (err == nil || !strings.Contains(err.Error(), "advanced.request_concurrency must be at most")):
+			t.Errorf("request_concurrency %s: want the upper-bound error, got %v", tc.value, err)
+		case !tc.wantErr && err != nil:
+			t.Errorf("request_concurrency %s: %v", tc.value, err)
+		case !tc.wantErr && cfg.SftpRequestConcurrency != tc.want:
+			t.Errorf("request_concurrency %s loaded as %d, want %d", tc.value, cfg.SftpRequestConcurrency, tc.want)
+		}
+	}
+}
+
 // advanced.retries is bounded (issue #323): the maximum itself loads, one
 // past it is refused with the reason, before anything connects.
 func TestLoadConfigModeRetriesIsBounded(t *testing.T) {

@@ -302,6 +302,17 @@ const (
 // of an hour of waiting on a single file before it gives up (issue #323).
 const MaxRetries = 20
 
+// MaxRequestConcurrency bounds a pinned advanced.request_concurrency. pkg/sftp
+// starts one worker goroutine per request slot for every file in flight,
+// whatever the file's size, so the setting costs request_concurrency times
+// concurrency goroutines: 64 x 4,096 is about 2 GiB of stack before a byte
+// moves. Nothing past an SSH channel window of requests reaches the wire, and
+// OpenSSH's window is 64 of pkg/sftp's 32 KiB packets, which is where the auto
+// policy stops (autotune.MaxRequestConcurrency). 256 leaves four OpenSSH
+// windows of room for a server that advertises a larger one, at a cost of 16
+// MiB of stack per 64 files in flight (issue #357).
+const MaxRequestConcurrency = 256
+
 // Defaults returns the configuration a run starts from before a single input
 // or config-file field is read.
 //
@@ -542,6 +553,8 @@ func (c *Config) validate() error {
 		return fmt.Errorf("advanced.concurrency must be at least 1, got %d", c.Concurrency)
 	case c.SftpRequestConcurrency < 1:
 		return fmt.Errorf("advanced.request_concurrency must be at least 1, got %d", c.SftpRequestConcurrency)
+	case c.SftpRequestConcurrency > MaxRequestConcurrency:
+		return fmt.Errorf("advanced.request_concurrency must be at most %d, got %d: every file in flight starts one worker per request slot, and an OpenSSH channel window holds only 64 requests, so a larger number costs memory without moving more bytes", MaxRequestConcurrency, c.SftpRequestConcurrency)
 	case c.Connections < 1:
 		return fmt.Errorf("advanced.connections must be at least 1, got %d", c.Connections)
 	case c.Retries < 0:

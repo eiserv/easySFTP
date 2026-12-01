@@ -177,8 +177,11 @@
           "$ref": "#/$defs/autoInt"
         },
         "request_concurrency": {
-          "description": "Maximum in-flight SFTP requests per file (pipelining within one file's transfer). \"auto\" (the default) sizes it to the largest file being uploaded: 16 for a tree of small files, up to 64 for large ones.",
-          "$ref": "#/$defs/autoInt"
+          "description": "Maximum in-flight SFTP requests per file (pipelining within one file's transfer). \"auto\" (the default) sizes it to the largest file being uploaded: 16 for a tree of small files, up to 64 for large ones. A pinned number is at most 256: an OpenSSH channel window holds 64 requests, and every file in flight starts one worker per request slot.",
+          "oneOf": [
+            { "type": "integer", "minimum": 1, "maximum": 256 },
+            { "const": "auto" }
+          ]
         },
         "connections": {
           "description": "Number of SSH connections uploads may spread over (never more than concurrency). More connections lift the single-TCP-flow and single-cipher-stream ceiling on high-latency links, but some servers and shared hosts limit concurrent connections per account. \"auto\" (the default) opens another one only while it would save more time than its SSH handshake costs, up to 8, and widens the pool while a long transfer runs if the measured throughput justifies it.",

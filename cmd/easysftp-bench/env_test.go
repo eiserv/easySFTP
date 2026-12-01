@@ -1,8 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
+
+	"github.com/eiserv/easySFTP/internal/config"
 )
 
 // The measuring commands are configured through the environment, and a
@@ -97,6 +100,17 @@ func TestEnvRequestAxisDisplayIsTheSweep(t *testing.T) {
 	t.Setenv("ENV_TEST_RAXIS", "4 x")
 	if _, _, err = envRequestAxis("ENV_TEST_RAXIS", "1"); err == nil {
 		t.Fatal("unparseable request-axis value must be rejected")
+	}
+
+	// A value the build under test would refuse (issue #357) is refused
+	// before the sweep starts; the limit itself is still sweepable.
+	t.Setenv("ENV_TEST_RAXIS", fmt.Sprintf("16 %d", config.MaxRequestConcurrency))
+	if _, _, err = envRequestAxis("ENV_TEST_RAXIS", "1"); err != nil {
+		t.Fatalf("the limit itself must be accepted: %v", err)
+	}
+	t.Setenv("ENV_TEST_RAXIS", fmt.Sprintf("16 %d", config.MaxRequestConcurrency+1))
+	if _, _, err = envRequestAxis("ENV_TEST_RAXIS", "1"); err == nil {
+		t.Fatal("a request-axis value above advanced.request_concurrency's limit must be rejected")
 	}
 }
 
