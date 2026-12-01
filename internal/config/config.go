@@ -666,8 +666,11 @@ func syncSharedTargetError(a, b UploadPair) error {
 		a.Label(), b.Label(), foldDriveSpelling(NormalizeRemote(a.Remote)))
 }
 
-// SyncTargetWarnings returns one warning per target overlap between a sync
-// and a clean deployment, in either nesting order. clean is documented to
+// TargetOverlapWarnings returns one warning per target overlap in which one
+// deployment of the run silently destroys what another one deploys. Two
+// families:
+//
+// A sync and a clean deployment, in either nesting order. clean is documented to
 // wipe everything under its target, so refusing these outright would outlaw
 // a legitimate "clean the build dir, sync the site" setup; but each overlap
 // silently destroys something the other deployment tracks, so it should be a
@@ -680,7 +683,17 @@ func syncSharedTargetError(a, b UploadPair) error {
 //     the sync uploaded and still lists in its manifest, and a manifest-based
 //     sync never re-uploads an unchanged file, so they stay missing until
 //     their local content changes.
-func (c *Config) SyncTargetWarnings() []string {
+//
+// A clean deployment listed after any other deployment whose target equals or
+// lies inside the clean target (issue #316). Deployments run in the order they
+// are listed, so the clean wipes what the earlier one just uploaded, and the
+// job summary still counts that upload. Listing the clean first is the
+// legitimate "clean the base, then add the rest" order and stays silent. An
+// earlier sync is already covered by the first family, so it is not warned
+// about twice. An earlier deployment into exactly the clean target can only
+// ever be wasted work; it is still a warning rather than a refusal, because
+// the run itself does what the configuration says.
+func (c *Config) TargetOverlapWarnings() []string {
 	var warnings []string
 	for _, pair := range c.Uploads {
 		for _, other := range c.Uploads {
@@ -701,6 +714,23 @@ func (c *Config) SyncTargetWarnings() []string {
 			}
 		}
 	}
+	for i, later := range c.Uploads {
+		if effectiveStrategy(later) != StrategyClean {
+			continue
+		}
+		cleanTarget := foldDriveSpelling(NormalizeRemote(later.Remote))
+		for _, earlier := range c.Uploads[:i] {
+			if effectiveStrategy(earlier) == StrategySync {
+				continue
+			}
+			target := foldDriveSpelling(NormalizeRemote(earlier.Remote))
+			if !isUnder(target, cleanTarget) {
+				continue
+			}
+			warnings = append(warnings, fmt.Sprintf("deployment %q runs 'mode: clean' over %q after deployment %q uploaded into %q: deployments run in the order they are listed, so the clean removes %q's files again although the run reports them as uploaded; list %q after %q to keep them",
+				later.Label(), cleanTarget, earlier.Label(), target, earlier.Label(), earlier.Label(), later.Label()))
+		}
+	}
 	return warnings
 }
 
@@ -713,7 +743,9 @@ func effectiveStrategy(pair UploadPair) Strategy {
 	return StrategyOverlay
 }
 
-// isUnder reports whether sub is inside dir (strictly, not equal).
+// isUnder reports whether sub is dir itself or inside it. The root "/" and the
+// empty string never contain anything here: the delete guard refuses them as
+// clean targets before any of this matters.
 func isUnder(sub, dir string) bool {
 	return dir != "" && dir != "/" && strings.HasPrefix(sub, dir) && (len(sub) == len(dir) || sub[len(dir)] == '/')
 }

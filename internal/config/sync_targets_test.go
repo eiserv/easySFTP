@@ -85,13 +85,13 @@ func TestValidateRefusesSyncTargetsThatDifferOnlyInDriveSpelling(t *testing.T) {
 
 // The warnings fold drive spellings as well, so the clean-overlap detection
 // cannot be dodged by spelling the two targets one way each.
-func TestSyncTargetWarningsFoldDriveSpellings(t *testing.T) {
+func TestTargetOverlapWarningsFoldDriveSpellings(t *testing.T) {
 	cfg := baseSyncConfig()
 	cfg.Uploads = []UploadPair{
 		{Name: "site", Local: "dist", Remote: "C:/www", Strategy: StrategySync},
 		{Name: "reset", Local: "empty", Remote: "/C:/www", Strategy: StrategyClean},
 	}
-	warnings := cfg.SyncTargetWarnings()
+	warnings := cfg.TargetOverlapWarnings()
 	if len(warnings) != 1 {
 		t.Fatalf("expected 1 warning for the drive-spelled overlap, got %d: %v", len(warnings), warnings)
 	}
@@ -123,25 +123,30 @@ func TestValidateAllowsOtherModesToShareASyncTarget(t *testing.T) {
 	if err := cfg.validate(); err != nil {
 		t.Fatalf("overlay/clean sharing a sync target must stay valid, got %v", err)
 	}
-	warnings := cfg.SyncTargetWarnings()
-	if len(warnings) != 1 {
-		t.Fatalf("expected 1 warning for the clean overlap, got %d: %v", len(warnings), warnings)
+	// Two warnings: the sync/clean overlap, and (issue #316) the overlay
+	// "stamp", which runs before "reset" and is wiped by it.
+	warnings := cfg.TargetOverlapWarnings()
+	if len(warnings) != 2 {
+		t.Fatalf("expected 2 warnings, got %d: %v", len(warnings), warnings)
 	}
 	if !strings.Contains(warnings[0], `"site"`) || !strings.Contains(warnings[0], `"reset"`) {
-		t.Errorf("warning should name both deployments, got %q", warnings[0])
+		t.Errorf("first warning should name the sync and the clean deployment, got %q", warnings[0])
+	}
+	if !strings.Contains(warnings[1], `"stamp"`) || !strings.Contains(warnings[1], `"reset"`) {
+		t.Errorf("second warning should name the overlay and the clean deployment, got %q", warnings[1])
 	}
 }
 
 // A sync target inside a clean target is warned about, as is the reverse:
 // a clean inside a sync deletes manifest-listed files that a manifest-based
 // sync never re-uploads.
-func TestSyncTargetWarningsCoverBothNestingOrders(t *testing.T) {
+func TestTargetOverlapWarningsCoverBothNestingOrders(t *testing.T) {
 	cfg := baseSyncConfig()
 	cfg.Uploads = []UploadPair{
 		{Name: "site", Local: "dist", Remote: "/var/www", Strategy: StrategySync},
 		{Name: "cache", Local: "empty", Remote: "/var/www/cache", Strategy: StrategyClean},
 	}
-	warnings := cfg.SyncTargetWarnings()
+	warnings := cfg.TargetOverlapWarnings()
 	if len(warnings) != 1 {
 		t.Fatalf("expected 1 warning for clean-inside-sync, got %d: %v", len(warnings), warnings)
 	}
@@ -152,28 +157,31 @@ func TestSyncTargetWarningsCoverBothNestingOrders(t *testing.T) {
 
 // Disjoint targets produce no warnings, and neither does a config with a
 // single deployment.
-func TestSyncTargetWarningsQuietForDisjointTargets(t *testing.T) {
+func TestTargetOverlapWarningsQuietForDisjointTargets(t *testing.T) {
 	cfg := baseSyncConfig()
 	cfg.Uploads = []UploadPair{
 		{Name: "site", Local: "dist", Remote: "/var/www", Strategy: StrategySync},
 		{Name: "reset", Local: "empty", Remote: "/srv/fresh", Strategy: StrategyClean},
 	}
-	if warnings := cfg.SyncTargetWarnings(); len(warnings) != 0 {
+	if warnings := cfg.TargetOverlapWarnings(); len(warnings) != 0 {
 		t.Errorf("disjoint targets should not warn, got %v", warnings)
 	}
 }
 
-// Two clean deployments into one target delete everything in order and
-// upload their own trees; neither reads the other's state, so there is
-// nothing to warn about either.
-func TestSyncTargetWarningsIgnoreCleanCleanOverlaps(t *testing.T) {
+// Two clean deployments into one target: the second wipes what the first
+// just uploaded. Neither reads the other's state, which is why this used to
+// stay silent, but the first deployment's upload is still lost in a run that
+// reports it (issue #316), so it is warned about like any other earlier
+// deployment under a later clean; see clean_overlap_test.go.
+func TestTargetOverlapWarningsCoverCleanCleanOverlaps(t *testing.T) {
 	cfg := baseSyncConfig()
 	cfg.Uploads = []UploadPair{
 		{Name: "a", Local: "a", Remote: "/var/www", Strategy: StrategyClean},
 		{Name: "b", Local: "b", Remote: "/var/www", Strategy: StrategyClean},
 	}
-	if warnings := cfg.SyncTargetWarnings(); len(warnings) != 0 {
-		t.Errorf("clean/clean overlaps are documented clean-vs-clean behaviour, should not warn, got %v", warnings)
+	warnings := cfg.TargetOverlapWarnings()
+	if len(warnings) != 1 || !strings.Contains(warnings[0], `deployment "b" runs 'mode: clean'`) {
+		t.Errorf("expected one warning that b wipes a, got %v", warnings)
 	}
 }
 
