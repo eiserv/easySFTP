@@ -147,7 +147,9 @@ func TestSyncFileModeRefusedByTheServerWarnsOnce(t *testing.T) {
 	if _, err := Run(context.Background(), syncConfig(refusing, local), testLogger{t}); err != nil {
 		t.Fatal(err)
 	}
-	mode := fs.FileMode(0o644)
+	// 0600 differs from the mirrored local mode on every platform (0644 on
+	// Linux and macOS, 0666 on Windows), so the chmod is really needed.
+	mode := fs.FileMode(0o600)
 	cfg := syncConfig(refusing, local)
 	cfg.FileMode = &mode
 	log := &recordingLogger{testLogger: testLogger{t}}
@@ -156,14 +158,14 @@ func TestSyncFileModeRefusedByTheServerWarnsOnce(t *testing.T) {
 	}
 	n := 0
 	for _, w := range log.warnings {
-		if strings.Contains(w, "could not set file-mode 0644") {
+		if strings.Contains(w, "could not set file-mode 0600") {
 			n++
 		}
 	}
 	if n != 1 {
 		t.Errorf("expected exactly one file-mode warning, got %d: %q", n, log.warnings)
 	}
-	if e := readRemoteManifest(t, refusing).Files["a.html"]; !e.modeMatches(0o644) {
+	if e := readRemoteManifest(t, refusing).Files["a.html"]; !e.modeMatches(0o600) {
 		t.Errorf("the refused mode was not recorded, so every run would retry it: %+v", e)
 	}
 }
