@@ -120,6 +120,7 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 	}
 
 	var toDelete []string // paths relative to base, ascending
+	var released []string // still local, but no longer deployed: left alone
 	for rel := range old.Files {
 		if _, ok := local[rel]; ok {
 			continue
@@ -134,9 +135,28 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 			log.Warningf("ignoring sync manifest entry in %s: %v", base, err)
 			continue
 		}
+		// sync deletes what no longer exists locally. A file the user just
+		// added to exclude (to manage it on the server by hand), or one that
+		// turned into a symlink, still exists: it is left on the server and
+		// drops out of the manifest, so this deployment stops managing it,
+		// the way rsync --delete protects excluded files (issue #315).
+		if p.stillLocal(rel) {
+			released = append(released, rel)
+			continue
+		}
 		toDelete = append(toDelete, rel)
 	}
+	sort.Strings(released)
+	// A released entry that sits where the plan now needs a directory, or
+	// below a path the plan turns into a file, would fail the upload every
+	// run (issue #280), so it is deleted like any other entry in the way.
+	inWay, released := collidingDeletes(released, p.files)
+	toDelete = append(toDelete, inWay...)
 	sort.Strings(toDelete)
+	if len(released) > 0 {
+		log.Infof("sync: leaving %d previously synced file(s) under %s on the server and no longer managing them: they still exist locally but are excluded or not regular files (%s)",
+			len(released), base, summarizePaths(released, 5))
+	}
 
 	// note: manifest is trusted; a file changed on the server out of band
 	// is not re-detected until its local content changes. Run clean to reset.
@@ -276,6 +296,16 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 		return fmt.Errorf("writing sync manifest in %q: %w", base, err)
 	}
 	return nil
+}
+
+// summarizePaths joins up to limit paths for a log line and says how many
+// more there are, so one excluded directory of thousands of files stays one
+// readable line.
+func summarizePaths(paths []string, limit int) string {
+	if len(paths) <= limit {
+		return strings.Join(paths, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(paths[:limit], ", "), len(paths)-limit)
 }
 
 // foldPath returns a comparison key for the case-insensitive (and

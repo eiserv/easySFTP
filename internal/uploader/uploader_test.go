@@ -1116,8 +1116,8 @@ func TestSymlinkedSourceDirectoryIsWalkedThrough(t *testing.T) {
 	if len(p.files) != 3 {
 		t.Fatalf("expected the 3 files behind the symlink in the plan, got %d (%+v)", len(p.files), p.files)
 	}
-	if p.skippedNonRegular != 0 {
-		t.Errorf("the linked root itself was counted as skipped non-regular: %d", p.skippedNonRegular)
+	if len(p.nonRegular) != 0 {
+		t.Errorf("the linked root itself was counted as skipped non-regular: %v", p.nonRegular)
 	}
 	got := map[string]bool{}
 	for _, f := range p.files {
@@ -1208,8 +1208,8 @@ func TestShortNamedJunctionIsWalkedThrough(t *testing.T) {
 	if len(p.files) != 2 {
 		t.Fatalf("expected the 2 files behind the short-named junction, got %d (%+v)", len(p.files), p.files)
 	}
-	if p.skippedNonRegular != 0 {
-		t.Errorf("the junction root itself was counted as skipped non-regular: %d", p.skippedNonRegular)
+	if len(p.nonRegular) != 0 {
+		t.Errorf("the junction root itself was counted as skipped non-regular: %v", p.nonRegular)
 	}
 }
 
@@ -1235,8 +1235,8 @@ func TestJunctionedSourceDirectoryIsWalkedThrough(t *testing.T) {
 	if len(p.files) != 2 {
 		t.Fatalf("expected the 2 files behind the junction in the plan, got %d (%+v)", len(p.files), p.files)
 	}
-	if p.skippedNonRegular != 0 {
-		t.Errorf("the junction root itself was counted as skipped non-regular: %d", p.skippedNonRegular)
+	if len(p.nonRegular) != 0 {
+		t.Errorf("the junction root itself was counted as skipped non-regular: %v", p.nonRegular)
 	}
 }
 

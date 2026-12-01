@@ -63,7 +63,7 @@ Everything else has a sensible default.
 | `source` | ✅ | - | Local path (file or directory) to upload. |
 | `target` | ✅ | - | Remote destination path. |
 | `mode` | | `overlay` | [Reconciliation mode](strategies.md): `overlay`, `sync` or `clean`. |
-| `exclude` | | - | Gitignore-style exclude patterns, one per line. `!` re-includes. |
+| `exclude` | | - | Gitignore-style exclude patterns, one per line. `!` re-includes. Under `sync`, excluding a previously synced file leaves it on the server ([details](strategies.md#sync)). |
 
 ### Permissions (inline mode)
 
@@ -224,7 +224,7 @@ upgrading the server, and enable only the one algorithm the server needs.
 | `source` | ✅ | - | Local file or directory to upload. |
 | `target` | ✅ | - | Remote path. |
 | `mode` | | `defaults.mode` | Per-deployment mode override. |
-| `exclude` | | - | Per-deployment excludes, additive to `defaults.exclude`. |
+| `exclude` | | - | Per-deployment excludes, additive to `defaults.exclude`. Under `sync`, excluding a previously synced file leaves it on the server ([details](strategies.md#sync)). |
 
 #### `advanced`
 

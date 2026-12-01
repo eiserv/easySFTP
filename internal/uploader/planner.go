@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -28,11 +29,32 @@ type fileItem struct {
 
 // plan is the complete set of transfers for one upload pair.
 type plan struct {
-	pair              config.UploadPair
-	strategy          config.Strategy
-	files             []fileItem
-	remoteDirs        []string // directories to create, sorted parents-first
-	skippedNonRegular int      // symlinks, sockets, etc. skipped during the walk
+	pair       config.UploadPair
+	strategy   config.Strategy
+	files      []fileItem
+	remoteDirs []string // directories to create, sorted parents-first
+	// nonRegular lists the relative paths of the symlinks, sockets etc. the
+	// walk skipped, so sync can tell a file that turned into one from a file
+	// that was deleted (issue #315).
+	nonRegular []string
+	// matcher is the ignore matcher the plan was built with, kept so sync can
+	// ask whether a path it no longer plans is excluded rather than gone
+	// (issue #315). Nil for a plan built without patterns.
+	matcher *gitignoreMatcher
+}
+
+// stillLocal reports whether rel, a path this plan does not upload, is left
+// out on purpose rather than gone from the local tree: an ignore pattern
+// excludes it, or it exists as a symlink, socket or other non-regular file.
+// Sync leaves such a file on the server instead of deleting it (issue #315),
+// the way rsync --delete protects excluded receiver files.
+func (p plan) stillLocal(rel string) bool {
+	if p.matcher != nil {
+		if excluded, _ := p.matcher.matchesHow(rel, false); excluded {
+			return true
+		}
+	}
+	return slices.Contains(p.nonRegular, rel)
 }
 
 // hasNegation reports whether any ignore line is a "!" re-include. Directory
@@ -78,7 +100,7 @@ type planOptions struct {
 // executeSync.
 func buildPlan(pair config.UploadPair, strategy config.Strategy, opts planOptions) (plan, error) {
 	matcher, verbose := opts.matcher, opts.verbose
-	p := plan{pair: pair, strategy: strategy}
+	p := plan{pair: pair, strategy: strategy, matcher: matcher}
 	remoteBase := normalizeRemote(pair.Remote)
 
 	info, err := os.Stat(pair.Local)
@@ -201,7 +223,7 @@ func buildPlan(pair config.UploadPair, strategy config.Strategy, opts planOption
 		}
 		if !fi.Mode().IsRegular() {
 			// Symlinks, sockets etc. are skipped; SFTP uploads regular files.
-			p.skippedNonRegular++
+			p.nonRegular = append(p.nonRegular, rel)
 			return nil
 		}
 		item := fileItem{

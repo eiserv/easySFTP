@@ -57,7 +57,7 @@ func TestSymlinkToJunctionChainIsWalkedThrough(t *testing.T) {
 	if len(p.files) != 2 {
 		t.Fatalf("expected the 2 files behind the symlink->junction chain, got %d (%+v)", len(p.files), p.files)
 	}
-	if p.skippedNonRegular != 0 {
-		t.Errorf("the chain root was counted as skipped non-regular: %d", p.skippedNonRegular)
+	if len(p.nonRegular) != 0 {
+		t.Errorf("the chain root was counted as skipped non-regular: %v", p.nonRegular)
 	}
 }
