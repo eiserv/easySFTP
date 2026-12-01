@@ -3,6 +3,7 @@ package uploader
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/eiserv/easySFTP/internal/config"
@@ -46,5 +47,39 @@ func TestPasswordChallengeRejectsMultipleSecretQuestions(t *testing.T) {
 	_, err := challenge("server", "", []string{"Password: ", "Token: "}, []bool{false, false})
 	if err == nil || !strings.Contains(err.Error(), "one password prompt only") {
 		t.Fatalf("multiple secret prompt error: got %v", err)
+	}
+}
+
+// A wrong password against a server that refuses keyboard-interactive before
+// any prompt (Windows OpenSSH does) used to surface as x/crypto's
+// "unexpected message type 51 (expected 60)", and to be retried through the
+// whole reconnect budget because it did not read as an authentication
+// failure. It is one, and must fail on the first attempt with that wording.
+func TestRefusedKeyboardInteractiveIsAnAuthFailure(t *testing.T) {
+	srv := startTestServer(t, withKeyboardInteractiveRefused())
+	local := t.TempDir()
+	writeTree(t, local, map[string]string{"index.html": "x"})
+
+	cfg := baseConfig(srv)
+	cfg.Password = "not the password"
+	cfg.Retries = 2
+	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www"}}
+	before := atomic.LoadInt32(&srv.accepted)
+	_, err := Run(context.Background(), cfg, testLogger{t})
+	if err == nil {
+		t.Fatal("a wrong password was accepted")
+	}
+	if !strings.Contains(err.Error(), "ssh: unable to authenticate as \"testuser\"") {
+		t.Errorf("the error does not say authentication failed: %v", err)
+	}
+	if got := atomic.LoadInt32(&srv.accepted) - before; got != 1 {
+		t.Errorf("an authentication failure was retried: %d connection(s), want 1", got)
+	}
+
+	// The right password still logs in: the refusal only matters once the
+	// password has already failed.
+	cfg.Password = testPassword
+	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
+		t.Fatalf("the right password failed: %v", err)
 	}
 }

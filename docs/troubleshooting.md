@@ -98,7 +98,10 @@ The other two settings stay adaptive; each one is resolved on its own.
 
 ### `connecting to <host>:22: ssh: handshake failed: ... unable to authenticate`
 
-The server rejected the credentials.
+The server rejected the credentials. Windows OpenSSH servers refuse the
+keyboard-interactive fallback without asking anything, which older easySFTP
+versions reported as `ssh: unexpected message type 51 (expected 60)` and
+retried; it is the same rejected password or key.
 
 - Verify the secret names in your workflow match the configured secrets
   (a missing secret silently expands to an empty string).
