@@ -84,7 +84,8 @@ func TestSyncCaseOnlyDirectoryRenameSurvivesOnCaseInsensitiveServer(t *testing.T
 	if err := os.Rename(staging, filepath.Join(local, "assets")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {
+	stats, err := Run(context.Background(), syncConfig(srv, local), testLogger{t})
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,6 +94,12 @@ func TestSyncCaseOnlyDirectoryRenameSurvivesOnCaseInsensitiveServer(t *testing.T
 	}
 	if got := readRemote(t, srv, "/www/Assets/logo.png"); got != "logo" {
 		t.Fatalf("old directory spelling stopped serving the file: read %q, want %q (same entry)", got, "logo")
+	}
+	// The prune now visits the old spelling too (issue #352). Here it is the
+	// same directory and holds the uploaded file, so it must stay and must
+	// not be reported as removed.
+	if stats.DirsDeleted != 0 {
+		t.Fatalf("dirs-deleted = %d, want 0: the re-cased directory still holds the file", stats.DirsDeleted)
 	}
 }
 
@@ -155,5 +162,51 @@ func TestSyncCaseOnlyRenameOnCaseSensitiveServerRemovesOldSpelling(t *testing.T)
 	}
 	if stats.FilesUploaded != 1 || stats.FilesDeleted != 1 {
 		t.Fatalf("second sync: up=%d del=%d, want 1/1", stats.FilesUploaded, stats.FilesDeleted)
+	}
+}
+
+// The directory variant on a case-SENSITIVE server: the old spelling is a
+// directory of its own, emptied by the pre-upload removal of its files. It
+// must be pruned like the directory of any other deleted file, or it stays on
+// the server for good, since the manifest no longer lists anything under it
+// (issue #352). A real rename of the same directory is the control: it took
+// the normal delete path and was always pruned.
+func TestSyncCaseOnlyDirectoryRenameOnCaseSensitiveServerPrunesOldSpelling(t *testing.T) {
+	for _, tc := range []struct{ name, to string }{
+		{"case-only", "assets"},
+		{"real rename", "images"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := startTestServer(t)
+			local := t.TempDir()
+			writeTree(t, local, map[string]string{"Assets/logo.png": "logo", "index.html": "x"})
+			if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {
+				t.Fatal(err)
+			}
+
+			// Through a neutral name, so a case-insensitive local filesystem
+			// records the new spelling too (see the directory test above).
+			staging := filepath.Join(local, "dir-case-staging")
+			if err := os.Rename(filepath.Join(local, "Assets"), staging); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(staging, filepath.Join(local, tc.to)); err != nil {
+				t.Fatal(err)
+			}
+
+			stats, err := Run(context.Background(), syncConfig(srv, local), testLogger{t})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := readRemote(t, srv, "/www/"+tc.to+"/logo.png"); got != "logo" {
+				t.Fatalf("renamed directory's file missing: read %q, want %q", got, "logo")
+			}
+			if remoteExists(t, srv, "/www/Assets") {
+				t.Fatal("old directory spelling left behind on a case-sensitive server")
+			}
+			if stats.FilesUploaded != 1 || stats.FilesDeleted != 1 || stats.DirsDeleted != 1 {
+				t.Fatalf("second sync: up=%d del=%d dirs=%d, want 1/1/1", stats.FilesUploaded, stats.FilesDeleted, stats.DirsDeleted)
+			}
+		})
 	}
 }

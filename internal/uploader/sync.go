@@ -327,9 +327,21 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 		return nil
 	}
 
-	deletedFull := make([]string, len(deleted))
-	for i, rel := range deleted {
-		// deleted is a subset of toDelete, so this cannot fail either.
+	// The prune walks up from every file this run removed, the collision
+	// pre-pass included. A case-only directory rename (Assets/logo.png to
+	// assets/logo.png) removes the old spelling's files in that pre-pass, and
+	// on a case-sensitive server the old spelling is a separate directory that
+	// is now empty; left out of the prune, it stayed on the server for good,
+	// because the manifest no longer lists anything under it (issue #352). It
+	// runs after the upload on purpose: on a case-insensitive server the two
+	// spellings are one directory that now holds the uploaded file, so the
+	// removal fails as non-empty and its charge is refunded, exactly like any
+	// other prune candidate that is still in use.
+	pruned := append(append([]string{}, preDeleted...), deleted...)
+	deletedFull := make([]string, len(pruned))
+	for i, rel := range pruned {
+		// Both lists are subsets of entries that passed safeJoin when toDelete
+		// was built, so this cannot fail either.
 		deletedFull[i], _ = safeJoin(base, rel)
 	}
 	// The prune's directories are only known once the file deletions have
