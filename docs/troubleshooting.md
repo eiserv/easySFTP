@@ -236,23 +236,26 @@ write permissions on the existing target files and any policy on the server
 that forbids replacing them. See
 [what easySFTP needs from a server](providers.md#what-easysftp-needs-from-a-server).
 
-Later deploys clean these up automatically: before uploading, every run
-sweeps the directories receiving files in that run, plus the deployment's
-target directory itself, and removes temp files older than an hour (logged
+Later deploys clean these up automatically: before uploading, an `overlay`
+or `sync` run sweeps every directory of the deployment's planned tree, plus
+the deployment's target directory itself, and removes temp files older than
+an hour (logged
 as `removed stale temporary file ...`). The one exception is a
 `*.easysftp-tmp.bak` whose original name is missing: that is a live file an
 interrupted run had moved aside, and it is renamed back instead (logged as a
 warning, `restored <path> from ...`). Nothing above the target directory
 is ever listed or touched. The age margin keeps the sweep from deleting a
-concurrently running deploy's in-progress upload. The sweep intentionally
-runs in every mode, `overlay` included, and is on by default: even though
+concurrently running deploy's in-progress upload. A `clean` run does not
+sweep: it removes every file in the target before uploading, temp files
+included. The sweep intentionally runs in `overlay` too, and is on by
+default: even though
 overlay never deletes your files, the sweep only ever removes the action's
 own `*.easysftp-tmp` / `*.easysftp-tmp.<n>` / `*.easysftp-tmp.bak` debris,
 never a file it did not name itself. A real file of yours that happens to carry such a name is part
 of the deployment and is therefore never swept, in `sync` too, where it is
 protected even on runs that leave it unchanged. An orphan in a directory
-that no later deploy uploads into
-stays until one does, or until you delete it manually. If the target is a
+that is no longer part of any deployment's planned tree stays until it is
+again, or until you delete it manually. If the target is a
 public web root, also add a deny rule for these names next to the manifest
 rule; see [security.md](security.md#temporary-upload-files-in-web-roots).
 

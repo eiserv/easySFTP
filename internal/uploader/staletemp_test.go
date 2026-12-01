@@ -416,3 +416,47 @@ func TestSweepTicksWatchdog(t *testing.T) {
 		t.Error("sweep did not run with the stall watchdog armed")
 	}
 }
+
+// Issue #356: clean lists the whole target and removes every file in it,
+// temp debris included, before it uploads. A stale-temp sweep afterwards
+// could only re-list directories it has just emptied, one round-trip each,
+// so clean skips it: every directory is listed exactly once, by the delete
+// sweep, and the debris is still gone.
+func TestCleanListsEachDirectoryOnceAndSkipsTheSweep(t *testing.T) {
+	shrinkStaleTempMaxAge(t)
+
+	rec := &listRecorder{}
+	srv := startTestServer(t, withListRecorder(rec))
+	client := srv.verifyClient(t)
+	if err := client.MkdirAll("/www/sub"); err != nil {
+		t.Fatal(err)
+	}
+	writeRemoteFile(t, client, "/www/old.txt", "old")
+	writeRemoteFile(t, client, "/www/sub/app.js"+tmpSuffix+".3", "partial")
+
+	local := t.TempDir()
+	writeTree(t, local, map[string]string{"index.html": "hi", "sub/app.js": "x"})
+
+	cfg := baseConfig(srv)
+	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www", Strategy: config.StrategyClean}}
+	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
+		t.Fatal(err)
+	}
+
+	listed := rec.listed()
+	counts := map[string]int{}
+	for _, dir := range listed {
+		counts[dir]++
+	}
+	if counts["/www"] != 1 || counts["/www/sub"] != 1 || len(listed) != 2 {
+		t.Fatalf("clean listed %q, want /www and /www/sub once each (the delete sweep only)", listed)
+	}
+	for _, gone := range []string{"/www/old.txt", "/www/sub/app.js" + tmpSuffix + ".3"} {
+		if remoteExists(t, srv, gone) {
+			t.Errorf("%s survived the clean run", gone)
+		}
+	}
+	if got := readRemote(t, srv, "/www/sub/app.js"); got != "x" {
+		t.Fatalf("uploaded file: read %q, want %q", got, "x")
+	}
+}

@@ -305,8 +305,14 @@ func executeOverlayOrClean(ctx context.Context, cfg *config.Config, sess *sessio
 
 	skipUnchanged := cfg.SkipUnchanged && p.strategy == config.StrategyOverlay
 	// Overlay and clean upload the whole plan, so the uploaded set and the
-	// planned set are the same slice.
-	_, err := uploadFiles(ctx, cfg, sess, p.files, p.files, p.remoteDirs, p.remoteDirs, base, stats, verb, watch, skipUnchanged, log)
+	// planned set are the same slice. Clean skips the stale-temp sweep: the
+	// delete sweep above already removed every file in the target, its debris
+	// included (see staleSweep and issue #356).
+	var sweep *staleSweep
+	if p.strategy != config.StrategyClean {
+		sweep = &staleSweep{dirs: p.remoteDirs, planned: p.files}
+	}
+	_, err := uploadFiles(ctx, cfg, sess, p.files, p.remoteDirs, sweep, base, stats, verb, watch, skipUnchanged, log)
 	return err
 }
 

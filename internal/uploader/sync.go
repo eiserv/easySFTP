@@ -279,8 +279,8 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 	// from the manifest hashes, which is strictly more precise. The full plan
 	// goes along with the changed subset because the stale-temp sweep must not
 	// remove an unchanged planned target that happens to be named like a temp
-	// file; see uploadFiles and issue #186.
-	completed, err := uploadFiles(ctx, cfg, sess, upload, p.files, dirs, p.remoteDirs, base, stats, verb, watch, false, log)
+	// file; see staleSweep and issue #186.
+	completed, err := uploadFiles(ctx, cfg, sess, upload, dirs, &staleSweep{dirs: p.remoteDirs, planned: p.files}, base, stats, verb, watch, false, log)
 	if err != nil {
 		writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, completed, preDeleted, cfg), log)
 		return err
