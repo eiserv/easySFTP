@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"io"
 	"io/fs"
 	"net"
@@ -579,6 +580,26 @@ func TestKnownHosts(t *testing.T) {
 		err := run(t, cfg)
 		if err == nil || !strings.Contains(err.Error(), "known-hosts") {
 			t.Fatalf("expected a known-hosts parse error, got %v", err)
+		}
+	})
+
+	// x/crypto v0.59.0 skips a line it cannot parse as long as another one
+	// parses. The matching line here would let the run through, so only the
+	// per-line check in internal/knownhostsdata keeps the typo visible.
+	t.Run("one broken line next to a matching one fails before connecting", func(t *testing.T) {
+		cfg := baseConfig(srv)
+		cfg.KnownHosts = keyscanLine + "\n" + addr + " ssh-ed25519 truncated-past"
+		before := atomic.LoadInt32(&srv.accepted)
+		err := run(t, cfg)
+		if err == nil || !strings.Contains(err.Error(), "line 2 is not a valid known_hosts entry") {
+			t.Fatalf("expected the broken line to be named, got %v", err)
+		}
+		var perm permanentError
+		if !errors.As(err, &perm) {
+			t.Errorf("a malformed known-hosts line must be a permanent error, got %v", err)
+		}
+		if got := atomic.LoadInt32(&srv.accepted) - before; got != 0 {
+			t.Errorf("the run connected %d time(s) despite the broken line", got)
 		}
 	})
 }

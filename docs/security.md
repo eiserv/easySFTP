@@ -29,7 +29,11 @@ known-hosts: ${{ secrets.SFTP_KNOWN_HOSTS }}
 ```
 
 Hashed entries (`|1|...`) and `[host]:port` entries for non-standard ports
-(what `ssh-keyscan -p 2222` prints) work too.
+(what `ssh-keyscan -p 2222` prints) work too. Blank lines and `#` comments are
+ignored; any other line must be a valid entry, or the run fails before it
+connects and names the line. (OpenSSH itself skips a `known_hosts` line it
+cannot read; for a handful of lines pasted into a secret, such a line is
+almost always a truncated or wrapped paste, so easySFTP reports it instead.)
 
 **Option B: `host-key`** takes SHA256 fingerprints, one per line. The
 output of the command above can be pasted as-is: each `SHA256:...` line
