@@ -297,7 +297,7 @@ func dialSSH(addr string, cfg *ssh.ClientConfig) (*ssh.Client, error) {
 	}
 	if err != nil {
 		c.Close()
-		return nil, err
+		return nil, explainAuthFailure(err, cfg.User)
 	}
 	return ssh.NewClient(ncc, chans, reqs), nil
 }
@@ -341,10 +341,34 @@ func dialViaJump(cfg *config.Config, targetAddr string, targetConfig *ssh.Client
 	if err != nil {
 		conn.Close()
 		jumpClient.Close()
-		return nil, nil, fmt.Errorf("connecting to %s through jump host %s: %w", targetAddr, jump.addr, err)
+		return nil, nil, fmt.Errorf("connecting to %s through jump host %s: %w", targetAddr, jump.addr, explainAuthFailure(err, targetConfig.User))
 	}
 	logHostKeyStatus(targetHop(cfg), log)
 	return ssh.NewClient(ncc, chans, reqs), func() { jumpClient.Close() }, nil
+}
+
+// kbdInteractiveRefused is what x/crypto/ssh reports when the server answers
+// a keyboard-interactive request with SSH_MSG_USERAUTH_FAILURE (51) before
+// sending any SSH_MSG_USERAUTH_INFO_REQUEST (60). RFC 4256 allows that answer,
+// and Windows OpenSSH gives it whenever it lists keyboard-interactive but
+// cannot run it. x/crypto treats it as a protocol error instead of a failed
+// method, so it aborts authentication with this string rather than the usual
+// "ssh: unable to authenticate".
+const kbdInteractiveRefused = "ssh: unexpected message type 51 (expected 60)"
+
+// explainAuthFailure turns kbdInteractiveRefused into the authentication
+// failure it is. keyboard-interactive is the last method authMethods offers,
+// so reaching it means every earlier method (the key, the password) was
+// already refused. Left alone, a mistyped password against Windows OpenSSH
+// read as an unexplained protocol error, and isRetryableConnect, which only
+// knows x/crypto's own wording, retried it through the whole reconnect budget
+// with backoff. The result is a permanentError that keeps the "unable to
+// authenticate" wording every other path uses, with x/crypto's text at the end.
+func explainAuthFailure(err error, user string) error {
+	if err == nil || !strings.Contains(err.Error(), kbdInteractiveRefused) {
+		return err
+	}
+	return permanentError{fmt.Errorf("ssh: unable to authenticate as %q: the server refused every method offered (check the password or key; keyboard-interactive was refused outright, which x/crypto reports as %q)", user, kbdInteractiveRefused)}
 }
 
 func authMethods(h hop) ([]ssh.AuthMethod, error) {

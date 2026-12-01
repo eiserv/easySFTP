@@ -101,6 +101,18 @@ func withKeyboardInteractiveOnly() serverOption {
 	}
 }
 
+// withKeyboardInteractiveRefused models Windows OpenSSH, which lists
+// keyboard-interactive among the methods that can continue but answers a
+// keyboard-interactive request with an immediate failure, before any prompt.
+// Password authentication stays as it is.
+func withKeyboardInteractiveRefused() serverOption {
+	return func(s *testServer) {
+		s.sshConfig.KeyboardInteractiveCallback = func(ssh.ConnMetadata, ssh.KeyboardInteractiveChallenge) (*ssh.Permissions, error) {
+			return nil, errors.New("keyboard-interactive is not available")
+		}
+	}
+}
+
 // withExtraECDSAHostKey adds an ECDSA P-256 host key next to the server's
 // default Ed25519 one, modelling a stock OpenSSH server that has one key of
 // each type. Go's default client preference picks ECDSA before Ed25519, so a
