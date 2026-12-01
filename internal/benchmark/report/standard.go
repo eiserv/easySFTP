@@ -86,10 +86,10 @@ func (s Standard) Markdown() string {
 			row.Scenario, row.Label, row.LinkProfile, num(row.Files), mib(row.Bytes),
 			num(row.MedianMS), num(row.MinMS), num(row.MaxMS), ms(row.MadMS),
 			num(row.MiBPerS), num(row.FilesPerS), num(row.Retries), num(row.Errors), row.FailedRuns,
-			percent(deltaOf(result.Comparison, row)))
+			deltaCell(result.Comparison, row))
 	})
 	b.line("")
-	b.line("Delta compares each build's median against the `%s` build **on the same link profile**; negative is faster. MAD is the median absolute deviation of the repeats: a delta smaller than it is inside this host's own noise.", result.ReferenceLabel)
+	b.line("Delta compares each build's median against the `%s` build **on the same link profile**; negative is faster. MAD is the median absolute deviation of the repeats. A delta marked *(noise)* has not been shown to be real: a difference counts only when the two builds' repeats do not overlap at all and it exceeds twice their combined spread (1.4826 × √(MAD² + MAD²)).", result.ReferenceLabel)
 	b.line("")
 	b.line("### Resources (median per run)")
 	b.line("")
@@ -212,13 +212,27 @@ func (s Standard) each(fn func(*schema.Result)) {
 
 // deltaOf finds a row's entry in comparison[]. The reference build has none,
 // and its Delta column is then "-".
-func deltaOf(comparisons []schema.Comparison, row *schema.Result) *float64 {
-	for _, c := range comparisons {
+func comparisonOf(comparisons []schema.Comparison, row *schema.Result) *schema.Comparison {
+	for i, c := range comparisons {
 		if c.Scenario == row.Scenario && c.Label == row.Label && c.LinkProfile == row.LinkProfile {
-			return c.DeltaPercent
+			return &comparisons[i]
 		}
 	}
 	return nil
+}
+
+// deltaCell is the Delta column: the percentage, marked when the comparison
+// says it is inside the noise (issue #319). A row without a comparison (the
+// reference build's own) is "-".
+func deltaCell(comparisons []schema.Comparison, row *schema.Result) string {
+	c := comparisonOf(comparisons, row)
+	if c == nil {
+		return percent(nil)
+	}
+	if c.WithinNoise != nil && *c.WithinNoise {
+		return percent(c.DeltaPercent) + " (noise)"
+	}
+	return percent(c.DeltaPercent)
 }
 
 func phaseOf(phases []schema.Phase, name string) *float64 {

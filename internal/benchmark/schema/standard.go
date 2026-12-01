@@ -98,8 +98,18 @@ type StandardDelete struct {
 // on the same link profile.
 //
 // WithinNoise answers the only question a delta can honestly answer on a shared
-// host: is it larger than the reference's own median absolute deviation. It is
-// null where there is no measured spread to compare against.
+// host: has it been shown to be a real difference, or is it inside the noise.
+// It is null where either build has fewer than two repeats. NoiseRule names
+// the rule that produced it, because stored results are never rewritten and
+// the rule changed (issue #319):
+//
+//   - absent: the delta was compared against the reference's MAD alone. At
+//     three repeats that called two identical builds different about two
+//     times in three.
+//   - "separated": a delta is real only when the two builds' repeats do not
+//     overlap at all and it exceeds NoiseZ times the combined spread,
+//     1.4826 * sqrt(MAD_a^2 + MAD_b^2). Identical builds pass that about 5%
+//     of the time at three repeats and well under 1% at five.
 type Comparison struct {
 	Scenario          string   `json:"scenario"`
 	Label             string   `json:"label"`
@@ -111,7 +121,16 @@ type Comparison struct {
 	DeltaPercent      *float64 `json:"delta_percent"`
 	ReferenceMadMS    *float64 `json:"reference_mad_ms"`
 	WithinNoise       *bool    `json:"within_noise"`
+	NoiseRule         string   `json:"noise_rule,omitzero"`
 }
+
+// NoiseRuleSeparated is the current Comparison.NoiseRule.
+const NoiseRuleSeparated = "separated"
+
+// NoiseZ is how many combined standard deviations a delta between two builds
+// with separated repeats must exceed to count as real under
+// NoiseRuleSeparated. 2 is the two-sided 95% normal quantile, rounded.
+const NoiseZ = 2.0
 
 // Run is one individual repeat, verbatim, including the metrics document the
 // run itself wrote. A matrix result has no equivalent: its cell is the finest

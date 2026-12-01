@@ -105,10 +105,10 @@ func TestASingleRepeatReportsNoSpread(t *testing.T) {
 	}
 }
 
-// TestWithinNoiseNeedsAMeasuredSpread: a candidate whose delta is smaller than
-// the reference's own MAD has not been shown to be faster or slower, and where
-// there is no spread at all the question has no answer and must not be given
-// one.
+// TestWithinNoiseNeedsAMeasuredSpread: a candidate whose repeats overlap the
+// reference's has not been shown to be faster or slower (issue #319 has the
+// rest of the rule, see noise_test.go), and where a build has a single repeat
+// there is no spread and the question has no answer and must not be given one.
 func TestWithinNoiseNeedsAMeasuredSpread(t *testing.T) {
 	in := &Inputs{Runs: []RunRecord{
 		run("small", "baseline", 1, 100, nil),

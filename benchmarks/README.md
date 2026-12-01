@@ -104,7 +104,7 @@ Markdown:
 | `results[].phases[]` | wall clock per phase (connect, local_scan, remote_scan, hash, create_dirs, sweep_stale_temps, upload, delete_sweep, manifest_read, manifest_write, prune_dirs, cleanup) |
 | `results[].operations[]` | per round-trip: count, cumulative total, average, p50/p90/p99, max, errors |
 | `results[].counters` | connections opened/used/refused, reconnects, retries, stalls, errors, the settings the run used (`config_*`), what the policy first picked (`auto_initial_*`), how it moved afterwards (`auto_changes`, `auto_spread_increases`, `auto_spread_decreases`, `auto_final_connections`), the features it read (`workload_*`, including `workload_p50_bytes`, `workload_p90_bytes` and `workload_small_files`) and the link it measured (`link_rtt_us`, `link_handshake_us`, `link_stream_bytes_per_second`, `link_bdp_bytes`) |
-| `comparison[]` | each build against the reference build: `delta_ms`, `delta_percent`, and `within_noise` (is the delta smaller than the reference's MAD?) |
+| `comparison[]` | each build against the reference build: `delta_ms`, `delta_percent`, `within_noise` (has the delta *not* been shown to be real?) and `noise_rule` (which rule answered that; see [Reading a delta](#reading-a-delta)) |
 | `deletes[]` | the delete sweeps, one row per (build, scenario, link profile); see "The delete sweeps" below |
 | `runs[]` | every individual repeat, verbatim, including its own metrics document |
 
@@ -549,9 +549,25 @@ while the defaults are adaptive (issue #229).
 Every repeat's individual value is kept, alongside the median, min, max and the
 **median absolute deviation** (MAD). MAD is the spread metric to compare a
 delta against: a single slow repeat, which is the normal failure mode of a
-shared host, moves it far less than it moves a standard deviation. A candidate
-whose delta is smaller than the baseline's MAD has not been shown to be
-faster or slower, and `comparison[].within_noise` says so directly.
+shared host, moves it far less than it moves a standard deviation.
+`comparison[].within_noise` says whether a delta has been shown to be real,
+and `comparison[].noise_rule` names the rule that decided it, because stored
+results are never rewritten and the rule changed (issue #319):
+
+- **`"separated"`** (current): a difference is real (`within_noise: false`)
+  only when the two builds' repeats do not overlap at all **and** the delta
+  between their medians exceeds twice their combined spread,
+  `1.4826 × √(MAD_candidate² + MAD_reference²)`. Two identical builds are
+  called different about 5% of the time at three repeats and well under 1% at
+  five. Fewer than two repeats on either side gives `null`. Candidate and
+  reference repeats are interleaved (every build runs once per repeat before
+  the next repeat starts), so slow drift on the line hits both alike.
+- **absent** (every result stored before the change): the delta was compared
+  against the *reference's* MAD only. At three repeats that rule called two
+  identical builds different about two times in three, so read
+  `within_noise: false` in those files as "not shown to be noise", not as a
+  measured difference. The Markdown summaries of new results mark a delta
+  inside the noise as *(noise)*.
 
 A single repeat has no measured spread, so `mad_ms` is then `null` (empty in the
 CSV) rather than 0, which would read as perfect precision. That is the normal
