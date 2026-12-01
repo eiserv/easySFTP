@@ -190,8 +190,12 @@ jobs:
         # makes the self-test fail without a change here. Dependabot does not
         # update inline "docker run" digests, so this is updated by hand with:
         #   docker buildx imagetools inspect atmoz/sftp:alpine
+        #
+        # The container joins a named network so the jump-host steps below can
+        # reach it from a second container (issue #163).
         run: |
-          docker run -d --name sftp -p 2222:22 atmoz/sftp@sha256:a6cb3eb29202ca7f57e73bb7e527286e66e0e822fff65609207c7e0ef2d135a3 demo:demopass:::upload # atmoz/sftp:alpine
+          docker network create easysftp-selftest
+          docker run -d --name sftp --network easysftp-selftest -p 2222:22 atmoz/sftp@sha256:a6cb3eb29202ca7f57e73bb7e527286e66e0e822fff65609207c7e0ef2d135a3 demo:demopass:::upload # atmoz/sftp:alpine
           for i in $(seq 1 30); do
             nc -z localhost 2222 && exit 0
             sleep 1
@@ -401,6 +405,145 @@ jobs:
         run: |
           cat selftest-cache/auto.json
           jq -e '(.records | length) == 1 and .records[0].workload.files == 3' selftest-cache/auto.json
+
+      # The jump-host path end to end (issue #163): connection.proxy in the
+      # file, proxy-password as an input, two hops that each verify their own
+      # host key, and dialViaJump's cleanup ordering. The unit tests run it
+      # against the in-process server only; this is the composite wiring for
+      # the proxy-* inputs, which no other step executes (the #62 blind spot).
+      #
+      # The bastion is the same pinned image as the target (no second digest
+      # to maintain), with AllowTcpForwarding switched on: atmoz/sftp ships it
+      # off. Its account stays chrooted, and a chrooted sshd cannot resolve
+      # names, so the target is addressed by its container IP. That address
+      # is only reachable from inside the docker network, which is what proves
+      # the upload went through the bastion rather than around it.
+      - name: Start a jump host
+        id: bastion
+        run: |
+          image=atmoz/sftp@sha256:a6cb3eb29202ca7f57e73bb7e527286e66e0e822fff65609207c7e0ef2d135a3 # atmoz/sftp:alpine
+          config="$RUNNER_TEMP/bastion_sshd_config"
+          docker run --rm --entrypoint cat "$image" /etc/ssh/sshd_config \
+            | sed 's/^AllowTcpForwarding no$/AllowTcpForwarding yes/' > "$config"
+          grep -qx 'AllowTcpForwarding yes' "$config" || { echo "::error::could not enable forwarding in the bastion's sshd_config"; cat "$config"; exit 1; }
+          docker run -d --name bastion --network easysftp-selftest -p 2223:22 \
+            -v "$config:/etc/ssh/sshd_config:ro" "$image" jump:jumppass:::
+          for i in $(seq 1 30); do
+            nc -z localhost 2223 && break
+            sleep 1
+          done
+          sleep 2
+          fps=$(ssh-keyscan -p 2223 localhost 2>/dev/null | ssh-keygen -lf -)
+          [ -n "$fps" ] || { echo "::error::jump host did not become ready"; exit 1; }
+          target_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "easysftp-selftest").IPAddress}}' sftp)
+          [ -n "$target_ip" ] || { echo "::error::no address for the target container"; exit 1; }
+          {
+            echo 'fingerprints<<EOF'
+            echo "$fps"
+            echo 'EOF'
+            echo "target-ip=$target_ip"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create jump-host deployment
+        run: |
+          mkdir -p selftest-proxy
+          echo "via the bastion" > selftest-proxy/hop.txt
+          # $1 is the jump host's host_key block, $2 the file to write.
+          write_config() {
+            {
+              echo 'version: 3'
+              echo 'connection:'
+              echo '  host: ${{ steps.bastion.outputs.target-ip }}'
+              echo '  port: 22'
+              echo '  username: demo'
+              echo '  host_key: |'
+              echo "${{ steps.hostkey.outputs.fingerprints }}" | sed 's/^/    /'
+              echo '  proxy:'
+              echo '    host: localhost'
+              echo '    port: 2223'
+              echo '    username: jump'
+              echo '    host_key: |'
+              echo "$1" | sed 's/^/      /'
+              echo 'deployments:'
+              echo '  hop:'
+              echo '    source: ./selftest-proxy/'
+              echo '    target: /upload/via-proxy/'
+            } > "$2"
+          }
+          write_config "${{ steps.bastion.outputs.fingerprints }}" selftest-proxy.yml
+          # The target's key stays right, so only the jump hop can refuse.
+          write_config "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" selftest-proxy-badkey.yml
+          cat selftest-proxy.yml
+
+      - name: Deploy through the jump host
+        id: viaproxy
+        uses: ./
+        with:
+          password: demopass
+          proxy-password: jumppass
+          config: selftest-proxy.yml
+
+      - name: Verify the jump-host deploy
+        run: |
+          docker exec sftp test -f /home/demo/upload/via-proxy/hop.txt
+          [ "$(docker exec sftp cat /home/demo/upload/via-proxy/hop.txt)" = "via the bastion" ]
+          [ "${{ steps.viaproxy.outputs.files-uploaded }}" = "1" ]
+          # The bastion saw the jump account log in; the target saw demo.
+          docker logs bastion 2>&1 | grep -q 'Accepted password for jump'
+          docker logs sftp 2>&1 | grep -q 'Accepted password for demo'
+
+      - name: Deploy with a wrong jump-host key
+        id: badproxy
+        continue-on-error: true
+        uses: ./
+        with:
+          password: demopass
+          proxy-password: jumppass
+          config: selftest-proxy-badkey.yml
+
+      # Both proxy-credential mistakes config.Load() refuses, through the
+      # real composite wiring: credentials without connection.proxy in the
+      # file, and credentials in inline mode, where v3 has no proxy at all.
+      - name: Verify proxy credentials without connection.proxy are rejected
+        id: proxynofile
+        continue-on-error: true
+        uses: ./
+        with:
+          password: demopass
+          proxy-password: jumppass
+          config: selftest-config.yml
+
+      - name: Verify proxy credentials in inline mode are rejected
+        id: proxyinline
+        continue-on-error: true
+        uses: ./
+        with:
+          host: localhost
+          port: 2222
+          username: demo
+          password: demopass
+          proxy-password: jumppass
+          host-key: ${{ steps.hostkey.outputs.fingerprints }}
+          source: ./selftest-proxy/
+          target: /upload/proxy-inline/
+          dry-run: true
+
+      - name: Assert the jump-host failure cases failed
+        run: |
+          [ "${{ steps.badproxy.outcome }}" = "failure" ]
+          [ "${{ steps.proxynofile.outcome }}" = "failure" ]
+          [ "${{ steps.proxyinline.outcome }}" = "failure" ]
+          # A wrong jump-host key is refused during the handshake, before the
+          # client authenticates: the bastion must still show one login only.
+          logins=$(docker logs bastion 2>&1 | grep -c 'Accepted password for jump')
+          if [ "$logins" != "1" ]; then
+            echo "::error::expected exactly one login on the jump host, got $logins"
+            exit 1
+          fi
+          if docker exec sftp test -e /home/demo/upload/proxy-inline; then
+            echo "::error::the inline run with proxy credentials reached the server"
+            exit 1
+          fi
 
       # sync round-trip against a real OpenSSH server: manifest written,
       # read back on the next run, deletions tracked, unchanged files skipped.
