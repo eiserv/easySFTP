@@ -65,13 +65,19 @@ func openAutoCache(cfg *config.Config, log Logger) *autoCache {
 	c := &autoCache{path: cfg.AutoCachePath, target: autocache.Fingerprint(targetIdentity(cfg))}
 	store, err := autocache.Load(cfg.AutoCachePath)
 	c.store = store
+	// A dry run never writes the cache back (see Run), so it must not promise
+	// to.
+	write, rewrite := "this run will write one", "rewriting it at the end of this run"
+	if cfg.DryRun {
+		write, rewrite = "a dry run does not write one", "a dry run leaves it as it is"
+	}
 	switch {
 	case errors.Is(err, autocache.ErrEmpty):
 		if cfg.Debug() {
-			log.Infof("auto tuning: no cache at %s yet; this run will write one", cfg.AutoCachePath)
+			log.Infof("auto tuning: no cache at %s yet; %s", cfg.AutoCachePath, write)
 		}
 	case err != nil:
-		log.Warningf("could not use the auto-tuning cache at %s (%v); planning from easySFTP's own assumptions and rewriting it at the end of this run", cfg.AutoCachePath, err)
+		log.Warningf("could not use the auto-tuning cache at %s (%v); planning from easySFTP's own assumptions, %s", cfg.AutoCachePath, err, rewrite)
 	}
 	return c
 }

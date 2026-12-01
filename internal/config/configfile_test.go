@@ -637,3 +637,63 @@ advanced:
 		}
 	})
 }
+
+// Issue #358: an exclude list entry is one pattern, so a block scalar under a
+// list item (how an inline `exclude: |` block gets copied into a config file)
+// used to load as one pattern spanning lines that matched nothing, and the
+// run uploaded what it was meant to keep out. It is refused with the list it
+// sits in, for defaults and per deployment; single-line entries still load.
+func TestLoadConfigFileRefusesMultiLineExcludeEntries(t *testing.T) {
+	for _, tc := range []struct {
+		name, yaml, wantErr string
+	}{
+		{"defaults", `defaults:
+  exclude:
+    - |
+      *.log
+      node_modules/
+deployments:
+  website:
+    source: ./dist/
+    target: /www/
+`, "'defaults.exclude' entry 1 spans several lines"},
+		{"deployment", `deployments:
+  website:
+    source: ./dist/
+    target: /www/
+    exclude:
+      - "*.map"
+      - |
+        *.log
+`, `deployment "website": 'exclude' entry 2 spans several lines`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setConfigModeEnv(t, "version: 3\nconnection:\n  host: sftp.example.com\n  username: deploy\n  host_key: SHA256:abc\n"+tc.yaml)
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("want %q, got %v", tc.wantErr, err)
+			}
+		})
+	}
+
+	setConfigModeEnv(t, `version: 3
+connection:
+  host: sftp.example.com
+  username: deploy
+  host_key: SHA256:abc
+defaults:
+  exclude: ["*.log", "node_modules/"]
+deployments:
+  website:
+    source: ./dist/
+    target: /www/
+    exclude: ["*.map"]
+`)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(append(cfg.IgnoreLines, cfg.Uploads[0].Ignore...), ","); got != "*.log,node_modules/,*.map" {
+		t.Fatalf("single-line entries loaded as %q", got)
+	}
+}

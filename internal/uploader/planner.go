@@ -116,10 +116,13 @@ func buildPlan(pair config.UploadPair, strategy config.Strategy, opts planOption
 	}
 
 	// A single file maps directly onto the remote path. A trailing slash on
-	// the remote side means "into this directory".
+	// the remote side means "into this directory", and so does a trailing
+	// backslash: every other remote path comparison reads "\" as "/" (see
+	// normalizeRemote), so "C:\www\" names a directory exactly like "C:/www/"
+	// (issue #358).
 	if !info.IsDir() {
 		remotePath := remoteBase
-		if strings.HasSuffix(pair.Remote, "/") || remoteBase == "." {
+		if strings.HasSuffix(pair.Remote, "/") || strings.HasSuffix(pair.Remote, `\`) || remoteBase == "." {
 			remotePath = path.Join(remoteBase, filepath.Base(pair.Local))
 		}
 		if matched, pat := matcher.matchesHow(filepath.Base(pair.Local), false); matched {

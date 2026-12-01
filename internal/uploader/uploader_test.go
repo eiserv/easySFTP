@@ -235,6 +235,24 @@ func TestCleanDeploymentStatsRecordRemovedDirectories(t *testing.T) {
 	cfg := baseConfig(srv)
 	cfg.Uploads = []config.UploadPair{{Name: "website", Local: local, Remote: "/www", Strategy: config.StrategyClean}}
 
+	// The dry run's line names them as well, so the preview's log and its
+	// own job summary agree (issue #358, item 4).
+	dry := *cfg
+	dry.DryRun = true
+	dryLog := &recordingLogger{testLogger: testLogger{t}}
+	if _, err := Run(context.Background(), &dry, dryLog); err != nil {
+		t.Fatal(err)
+	}
+	dryFound := false
+	for _, line := range dryLog.infos {
+		if strings.Contains(line, "2 director(y/ies) to remove") && strings.Contains(line, "(dry-run)") {
+			dryFound = true
+		}
+	}
+	if !dryFound {
+		t.Errorf("expected the dry-run summary to name the directories it would remove, got %v", dryLog.infos)
+	}
+
 	log := &recordingLogger{testLogger: testLogger{t}}
 	stats, err := Run(context.Background(), cfg, log)
 	if err != nil {
@@ -308,6 +326,9 @@ func TestUploadSingleFile(t *testing.T) {
 	cfg.Uploads = []config.UploadPair{
 		{Local: src, Remote: "/etc/app/renamed.json"}, // exact target path
 		{Local: src, Remote: "/etc/dir/"},             // into directory
+		// A trailing backslash means the same as a trailing slash, like
+		// everywhere else a remote path's "\" is a "/" (issue #358).
+		{Local: src, Remote: `\etc\win\`},
 	}
 
 	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
@@ -318,6 +339,9 @@ func TestUploadSingleFile(t *testing.T) {
 	}
 	if got := readRemote(t, srv, "/etc/dir/config.json"); got != `{"a":1}` {
 		t.Errorf("unexpected content: %q", got)
+	}
+	if got := readRemote(t, srv, "/etc/win/config.json"); got != `{"a":1}` {
+		t.Errorf("trailing backslash: unexpected content: %q", got)
 	}
 }
 

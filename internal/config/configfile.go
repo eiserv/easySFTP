@@ -518,6 +518,9 @@ func applyYAML(cfg *Config, yc *yamlConfig) error {
 			return fmt.Errorf("'defaults.mode' must be overlay, sync or clean, got %q", yc.Defaults.Mode)
 		}
 	}
+	if err := checkExcludeEntries("'defaults.exclude'", yc.Defaults.Exclude); err != nil {
+		return err
+	}
 	cfg.IgnoreLines = append(cfg.IgnoreLines, yc.Defaults.Exclude...)
 
 	deps := yc.Deployments
@@ -543,6 +546,9 @@ func applyYAML(cfg *Config, yc *yamlConfig) error {
 		}
 		if d.Source == "" || d.Target == "" {
 			return fmt.Errorf("deployment %q: both 'source' and 'target' are required", name)
+		}
+		if err := checkExcludeEntries(fmt.Sprintf("deployment %q: 'exclude'", name), d.Exclude); err != nil {
+			return err
 		}
 		mode := def
 		if d.Mode != "" {
@@ -603,6 +609,23 @@ func applyYAML(cfg *Config, yc *yamlConfig) error {
 	cfg.SyncFastPath = yc.Sync.FastPath
 	if cfg.ManifestName, err = parseManifestName(yc.Sync.Manifest); err != nil {
 		return err
+	}
+	return nil
+}
+
+// checkExcludeEntries refuses an exclude list entry that spans lines. In the
+// config file every list entry is one gitignore pattern, so a block scalar
+// under a list item ("- |" followed by "*.log" and "node_modules/"), which is
+// how an inline 'exclude: |' block naturally gets copied over, became the one
+// pattern "*.log<newline>node_modules/<newline>". It parsed, matched no file
+// name, and the run uploaded everything it was meant to keep out without a
+// word: the silent drop issue #314 removed elsewhere (issue #358). where names
+// the list for the message.
+func checkExcludeEntries(where string, entries []string) error {
+	for i, entry := range entries {
+		if strings.ContainsAny(entry, "\r\n") {
+			return fmt.Errorf("%s entry %d spans several lines (%q); write one pattern per list entry, e.g.\n\nexclude:\n  - \"*.log\"\n  - node_modules/", where, i+1, entry)
+		}
 	}
 	return nil
 }

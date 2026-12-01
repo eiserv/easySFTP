@@ -187,7 +187,10 @@ func reportStats(cfg *config.Config, stats *uploader.Stats, mode string, runErr 
 
 	configSource := "inline inputs"
 	if cfg.ConfigPath != "" {
-		configSource = fmt.Sprintf("`%s` (version 3)", cfg.ConfigPath)
+		// mdCodeCell, like the deployments table: a "|" in the path would
+		// otherwise split the row, and a backtick would end the span early
+		// (issue #358, item 5).
+		configSource = mdCodeCell(cfg.ConfigPath) + " (version 3)"
 	}
 	summary := fmt.Sprintf(
 		"### easySFTP\n\n| Metric | Value |\n|---|---|\n| Status | %s |\n| Host key | %s |\n| SSH algorithms | %s |\n| Configuration | %s |\n| Files %s | %d |\n| Files deleted | %d |\n| Directories removed | %d |\n| Files skipped (unchanged) | %d |\n| Bytes transferred | %s |\n| Duration | %s |\n",

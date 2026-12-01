@@ -309,7 +309,9 @@ is restored (a measurement, never a decision) and when a record stops being
 used. The path is trusted configuration and is not a filesystem sandbox;
 normally keep it under the workspace or the runner's temporary directory.
 Concurrent runs may share one path: write-back is serialized and merges the
-latest records instead of replacing another run's update.
+latest records instead of replacing another run's update. A `dry-run` reads
+the file (so its preview plans exactly like the real run) but never writes
+it: it moves no bytes, so it has nothing to add.
 
 #### `permissions`
 
@@ -366,7 +368,8 @@ destination:
 - **Directories** are uploaded recursively. Remote directories are created
   automatically.
 - **Single files** map onto the exact remote path, unless `target` ends with
-  `/`, which means "into this directory" keeping the original file name.
+  `/` (or `\`, which every remote path reads as `/`), which means "into this
+  directory" keeping the original file name.
 - Single files only support the `overlay` mode (`sync`/`clean` reconcile a
   directory tree and are rejected for single-file targets).
 - Symlinks, sockets and other non-regular files *inside* the source tree are
@@ -413,6 +416,10 @@ exclude: |
   name; an unescaped trailing space is trimmed, a tab never is.
 - `!pattern` re-includes files excluded by an earlier pattern.
 - In the config file, per-deployment `exclude` lists add to `defaults.exclude`.
+  Each list entry is one pattern: an entry that spans lines (a `|` block
+  under a list item, the shape an inline `exclude: |` block takes when it is
+  copied over) is refused, because it would be one pattern that matches
+  nothing.
 - An ignored directory (e.g. `node_modules/`) is skipped without being walked
   at all, so huge excluded trees cost nothing during planning. This pruning is
   automatically disabled as soon as any pattern is a `!` re-include, because a
