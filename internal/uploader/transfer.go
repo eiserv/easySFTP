@@ -88,23 +88,38 @@ func (s *session) pipelineDepth() int {
 	return s.tune.requestConcurrency()
 }
 
+// staleSweep is what the stale-temp sweep needs from a deployment.
+//
+// planned is the deployment's full plan, which is the same slice as the
+// upload for overlay but a superset of it for sync (which narrows the upload
+// to the changed files), and dirs is the full planned directory set: the
+// directories the sweep visits are every planned one, and so are the targets
+// it must not remove. See sweepStaleTemps and issues #186 and #244.
+//
+// The clean mode passes none at all. Its delete sweep has just listed the
+// whole target and removed every file in it, temp files included, and failed
+// the run if it could not; anything the stale-temp sweep could still find is
+// younger than that listing and therefore younger than staleTempMaxAge. A
+// second listing of every planned directory would find nothing, at one
+// round-trip per directory (issue #356).
+type staleSweep struct {
+	dirs    []string
+	planned []fileItem
+}
+
 // uploadFiles creates the needed remote directories and uploads files in
 // parallel (or, in dry-run mode, only logs what it would do). With
 // skipUnchanged set, a file whose remote counterpart already exists with the
 // same size is skipped instead of uploaded; the stat happens inside the
 // parallel workers so its latency is amortized by the concurrency.
 //
-// planned is the deployment's full plan, which is the same slice as files for
-// overlay and clean but a superset of it for sync (which narrows the upload to
-// the changed files). Only the stale-temp sweep needs the difference: the
-// directories it visits are the deployment's full planned directory set, and
-// the targets it must not remove are every planned one. See sweepStaleTemps
-// and issues #186 and #244.
+// sweep says where the stale-temp sweep runs before the upload starts, or
+// is nil to skip it; see staleSweep.
 //
 // It returns which files completed, indexed like files, so that on a partial
 // failure the caller knows what actually made it to the server (the sync
 // strategy uses this to persist a recovery manifest).
-func uploadFiles(ctx context.Context, cfg *config.Config, sess *session, files, planned []fileItem, dirs, sweepDirs []string, base string, stats *Stats, verb string, watch *stallWatchdog, skipUnchanged bool, log Logger) ([]bool, error) {
+func uploadFiles(ctx context.Context, cfg *config.Config, sess *session, files []fileItem, dirs []string, sweep *staleSweep, base string, stats *Stats, verb string, watch *stallWatchdog, skipUnchanged bool, log Logger) ([]bool, error) {
 	// Declared before the first failure point: callers index the returned
 	// slice by file, so it must be sized even when nothing was uploaded.
 	completed := make([]bool, len(files))
@@ -123,9 +138,11 @@ func uploadFiles(ctx context.Context, cfg *config.Config, sess *session, files, 
 		// Before any upload starts, remove temp files that an earlier killed
 		// run left anywhere in the deployment's planned directory tree; see
 		// sweepStaleTemps.
-		endSweep := metrics.Phase("sweep_stale_temps")
-		sweepStaleTemps(ctx, sess, watch, base, sweepDirs, planned, log)
-		endSweep()
+		if sweep != nil {
+			endSweep := metrics.Phase("sweep_stale_temps")
+			sweepStaleTemps(ctx, sess, watch, base, sweep.dirs, sweep.planned, log)
+			endSweep()
+		}
 	}
 
 	defer metrics.Phase("upload")()
@@ -578,10 +595,11 @@ func isTempFileName(name string) bool {
 // deploys to one target are unsupported anyway, so such skew weakens a
 // mitigation rather than creating a new hazard.
 //
-// The sweep deliberately runs for every strategy, the non-destructive overlay
-// included, and has no opt-out: it only ever removes this action's own
-// "*.easysftp-tmp" and "*.easysftp-tmp.<n>" debris, never a file it did not
-// name itself. For the same reason its removals deliberately do not count
+// The sweep deliberately runs for overlay and sync, the non-destructive
+// overlay included, and has no opt-out: it only ever removes this action's
+// own "*.easysftp-tmp" and "*.easysftp-tmp.<n>" debris, never a file it did
+// not name itself. Clean does not run it, because its delete sweep has
+// already removed every file in the target (see staleSweep, issue #356). For the same reason its removals deliberately do not count
 // against safety.max_deletes (which budgets deletions of deployed files) and
 // are not reported in the run's delete stats.
 //
