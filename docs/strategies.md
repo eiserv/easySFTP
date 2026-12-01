@@ -7,7 +7,7 @@ your local files.
 |---|---|---|---|
 | `overlay` (default) | all files | nothing | adding/updating files, leaving everything else in place |
 | `sync` | new & changed files | files a previous sync uploaded but that are now gone locally | keeping a directory an exact mirror of your build, safely |
-| `clean` | all files | **everything** in the remote target first | a guaranteed-fresh deploy |
+| `clean` | all files | **everything** in the remote target first | a guaranteed-fresh deploy, when the target may be briefly incomplete ([downtime window](#clean)) |
 
 Set the mode inline with the `mode` input, or in the
 [config file](configuration.md#the-config-file) as `defaults.mode` (global)
@@ -205,6 +205,19 @@ independent SFTP requests. Empty directories are removed deepest-first, with
 siblings at the same depth handled in parallel. `sync` uses the same bounded
 delete pool. The guards below are evaluated against the complete file list
 before any delete worker starts.
+
+> **`clean` has a downtime window.** Between the first delete and the last
+> completed upload, the target is incomplete, and for a moment empty. For a
+> web root that is visible: requests in that window get 404s or a half-built
+> site, for as long as the upload takes. A run that fails partway leaves the
+> target in that state until the next successful deploy. If the target is
+> live, prefer `sync`: it uploads first and deletes stale files afterwards,
+> so every file is either the old or the new version at all times. No mode
+> switches the whole directory at once; `overlay` and `sync` replace files
+> one at a time, so for the length of a deploy new pages can be served next
+> to old assets. Atomic directory-level deploys (release directories plus a
+> symlink swap) are not built in; see
+> [issue #167](https://github.com/eiserv/easySFTP/issues/167).
 
 ## Delete guards
 
