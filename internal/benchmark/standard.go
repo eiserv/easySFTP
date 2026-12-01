@@ -2,6 +2,7 @@ package benchmark
 
 import (
 	"math"
+	"slices"
 
 	"github.com/eiserv/easySFTP/internal/benchmark/schema"
 	"github.com/eiserv/easySFTP/internal/benchmark/stats"
@@ -160,23 +161,44 @@ func standardComparison(results []schema.Result, reference string) []schema.Comp
 			DeltaMS:           delta,
 			DeltaPercent:      stats.Pct(candidate.MedianMS, ref.MedianMS),
 			ReferenceMadMS:    ref.MadMS,
-			WithinNoise:       withinNoise(delta, ref.MadMS),
+			WithinNoise:       withinNoise(candidate, *ref),
+			NoiseRule:         schema.NoiseRuleSeparated,
 		})
 	}
 	return out
 }
 
-// withinNoise answers whether a delta is smaller than the reference's own
-// median absolute deviation, and null where there is no measured spread to
-// compare against. A candidate inside the noise has not been shown to be faster
-// or slower, which is the only honest reading of a delta on a shared host.
-func withinNoise(delta float64, mad *float64) *bool {
-	if stats.Or(mad, 0) == 0 {
+// withinNoise answers whether the difference between two builds' medians is
+// inside this host's noise, and null where either build has fewer than two
+// repeats. A candidate inside the noise has not been shown to be faster or
+// slower, which is the only honest reading of a delta on a shared host.
+//
+// The rule is schema.NoiseRuleSeparated. It replaced "the delta is at most the
+// reference's MAD" (issue #319), which failed in the wrong direction at the
+// repeat counts the workflows use: with three repeats one absolute deviation
+// is always 0, so the MAD understates the spread; the candidate's own spread
+// was ignored; and one MAD is far below the spread of a difference of two
+// medians. Identical builds came out "outside the noise" 66% of the time at
+// three repeats and 50% at five. Requiring the repeats not to overlap, and the
+// delta to clear NoiseZ times both builds' combined spread, brings that to
+// about 5% and 0.3%. The repeats are already interleaved (the driver measures
+// every build once per repeat before the next repeat), so slow drift on the
+// line lands on both builds alike.
+func withinNoise(candidate, ref schema.Result) *bool {
+	a, b := ref.DurationsMS, candidate.DurationsMS
+	if len(a) < 2 || len(b) < 2 {
 		return nil
 	}
-	within := math.Abs(delta) <= *mad
+	separated := slices.Max(b) < slices.Min(a) || slices.Max(a) < slices.Min(b)
+	madA, madB := stats.Or(stats.Mad(a), 0), stats.Or(stats.Mad(b), 0)
+	threshold := schema.NoiseZ * madToSigma * math.Hypot(madA, madB)
+	within := !separated || math.Abs(stats.MedianOf(b)-stats.MedianOf(a)) <= threshold
 	return &within
 }
+
+// madToSigma scales a median absolute deviation to the standard deviation of
+// a normal distribution with the same spread.
+const madToSigma = 1.4826
 
 // standardRuns keeps every individual repeat verbatim, metrics document
 // included. It is what makes a stored result re-aggregatable later.

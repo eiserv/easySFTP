@@ -190,6 +190,13 @@ func TestStandardMarkdownPinsTheDisplayRules(t *testing.T) {
 	if !strings.Contains(md, "| +2.4% |") {
 		t.Error("a positive delta did not gain the explicit +")
 	}
+	// A comparison inside the noise is marked as such (issue #319); one that
+	// is not, or that has no verdict, is the bare percentage.
+	noisy := standardFixture()
+	noisy.Result.Comparison[1].WithinNoise = boolPtr(true)
+	if !strings.Contains(noisy.Markdown(), "| +2.4% (noise) |") {
+		t.Error("a delta inside the noise was not marked")
+	}
 
 	// Resources: a metrics file that never appeared renders its time and
 	// count columns as the word "null" (raw, which is what the stored
