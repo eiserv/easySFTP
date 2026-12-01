@@ -401,9 +401,11 @@ func TestNonAtomicPublishOfANewFile(t *testing.T) {
 	}
 }
 
-// The backup has to be swept if a run is killed between parking the live file
-// and putting it back, which is why it lives inside the tmpSuffix family
-// rather than under a name of its own.
+// The backup has to be found by the sweep if a run is killed between parking
+// the live file and putting it back, which is why it lives inside the
+// tmpSuffix family rather than under a name of its own. Found, not
+// necessarily removed: next to a missing live file it is restored instead
+// (issue #318, backup_restore_test.go).
 func TestBackupNameIsSweptAsATempFile(t *testing.T) {
 	if !isTempFileName("index.html" + bakSuffix) {
 		t.Errorf("%q is not recognised as a temp file, so an interrupted publish would leave it behind forever", "index.html"+bakSuffix)

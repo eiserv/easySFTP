@@ -374,9 +374,16 @@ func renameReplaceViaBackup(client *sftp.Client, tmp, final string) error {
 
 	// A backup an interrupted run left behind would make the park below fail
 	// on a server whose rename refuses an existing target, which is the same
-	// class of server that brought us here. Removing it is best effort: if it
-	// is still there afterwards the park fails and nothing has been touched.
-	_ = client.Remove(backup)
+	// class of server that brought us here. It is debris only while final
+	// exists; next to a missing final it is the live content of a publish
+	// that was interrupted between the park and the rename, and the only
+	// copy of it (issue #318). settleLeftoverBackup puts such a backup back,
+	// so the park below protects it like any live file, and removes a real
+	// leftover best effort: if one is still there afterwards the park fails
+	// and nothing has been touched.
+	if _, err := settleLeftoverBackup(client, final, backup, nil); err != nil && isConnError(err) {
+		return err
+	}
 
 	parked := false
 	switch err := client.Rename(final, backup); {
@@ -412,6 +419,43 @@ func renameReplaceViaBackup(client *sftp.Client, tmp, final string) error {
 	// old enough, which is why bakSuffix lives in the tmpSuffix family.
 	_ = client.Remove(backup)
 	return nil
+}
+
+// settleLeftoverBackup decides what a backup left at backup (final +
+// bakSuffix) by an earlier, interrupted publish is. While final exists, the
+// backup is a stale copy of an older version and is removed, best effort.
+// While final is missing, the backup is the live file: the publish parked it
+// and never got to rename its upload into place, so it is renamed back to
+// final and restored reports true. Removing it there, as the publish path and
+// the stale-temp sweep both used to, deleted the only copy of the file, and a
+// sync whose manifest still records it as current never uploads it again
+// (issue #318).
+//
+// The common case, no backup at all, costs the one round-trip the
+// unconditional Remove it replaces cost. A failed restore leaves the backup
+// where it is and is returned; nothing here ever deletes a backup whose final
+// is missing. Connection-class errors are returned as they are, so a caller
+// inside sess.do redials.
+func settleLeftoverBackup(client *sftp.Client, final, backup string, watch *stallWatchdog) (restored bool, err error) {
+	if gone, err := remoteAbsent(client, backup, watch); err != nil || gone {
+		return false, err
+	}
+	finalGone, err := remoteAbsent(client, final, watch)
+	if err != nil {
+		return false, err
+	}
+	if !finalGone {
+		if err := client.Remove(backup); err != nil && isConnError(err) {
+			return false, err
+		}
+		watch.tick()
+		return false, nil
+	}
+	if err := client.Rename(backup, final); err != nil {
+		return false, err
+	}
+	watch.tick()
+	return true, nil
 }
 
 // posixRenameUnsupported reports whether a failed posix-rename@openssh.com
@@ -534,6 +578,12 @@ func isTempFileName(name string) bool {
 // against safety.max_deletes (which budgets deletions of deployed files) and
 // are not reported in the run's delete stats.
 //
+// One entry is not debris even when it passes all three guards: a
+// "*.easysftp-tmp.bak" whose live name is missing from the same listing is
+// the live file of a publish interrupted after the park, and it is renamed
+// back rather than removed (issue #318; see settleLeftoverBackup for the
+// same decision in the publish path).
+//
 // Everything is best-effort: directories run concurrently through the
 // session's bounded worker pool, with each one in its own sess.do so a dropped
 // connection redials. A listing or removal failure only warns and never fails
@@ -588,6 +638,10 @@ func sweepDirStaleTemps(client *sftp.Client, dir string, keep map[string]struct{
 		return nil
 	}
 	watch.tick()
+	listed := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		listed[e.Name()] = true
+	}
 	for _, e := range entries {
 		if e.IsDir() || !isTempFileName(e.Name()) {
 			continue
@@ -603,6 +657,27 @@ func sweepDirStaleTemps(client *sftp.Client, dir string, keep map[string]struct{
 			continue
 		}
 		if _, ok := keep[full]; ok {
+			continue
+		}
+		// A parked backup whose live name is missing from the listing is not
+		// debris: a publish was interrupted after moving the live file aside,
+		// and the backup is the only copy of it. Put it back instead (issue
+		// #318). The age guard above does not tell the two apart, because a
+		// rename keeps the parked file's original mtime.
+		if liveName, ok := strings.CutSuffix(e.Name(), bakSuffix); ok && !listed[liveName] {
+			live := path.Join(dir, liveName)
+			done := metrics.Op("sftp_rename")
+			err := client.Rename(full, live)
+			done(err)
+			if err != nil {
+				if isConnError(err) {
+					return err
+				}
+				log.Warningf("%s is missing and %s holds its last published content, but putting it back failed: %v; left it in place", live, full, err)
+				continue
+			}
+			log.Warningf("restored %s from %s: an earlier run was interrupted while replacing it", live, full)
+			watch.tick()
 			continue
 		}
 		done := metrics.Op("sftp_remove")
