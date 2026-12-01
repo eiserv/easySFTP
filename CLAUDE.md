@@ -384,10 +384,16 @@ for a workload feature), not merely when it changes what the policy decides.
   artifact. `internal/benchmark/workflow_posture_test.go` pins this; a
   checkout that re-adds persisted credentials or a write token to a
   self-hosted job fails `go test ./internal/benchmark`.
-- The self-test job in `.github/workflows/ci.yml` is the only place a real
+- The self-test jobs in `.github/workflows/ci.yml` are the only place a real
   OpenSSH server is exercised, and the only place `action.yml`'s composite
   wiring runs end to end. Unit tests set `EASYSFTP_*` directly and never see
-  declared input defaults, which is how #62 shipped green.
+  declared input defaults, which is how #62 shipped green. `self-test` (Linux)
+  covers every mode, config mode and the jump-host path: a second container
+  of the same pinned image acts as the bastion, and the target is addressed
+  by its container IP so the upload cannot bypass it (issue #163).
+  `self-test-windows` runs a reduced set (dry run, overlay, a sync round-trip)
+  from a Windows runner against the Windows OpenSSH server on that machine,
+  because hosted Windows runners cannot run the Linux container (issue #164).
 - Both unit-matrix jobs in `ci.yml` (action-tests, test) run on
   ubuntu-latest, windows-latest **and macos-latest** (issue #238): macOS is
   an advertised platform with shipped binaries, so it is compiled and

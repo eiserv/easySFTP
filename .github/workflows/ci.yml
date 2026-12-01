@@ -775,3 +775,187 @@ jobs:
             docker exec sftp find /home/demo/upload/benchmark
             exit 1
           fi
+
+  # The self-test above is Linux only, because it drives a Linux container
+  # with docker run / docker exec, which hosted Windows runners cannot do. So
+  # the platform with the most documented divergence (no permission bits, the
+  # backslash handling in buildPlan and normalizeRemote, the launcher under
+  # Git Bash) had no end-to-end upload at all (issue #164). This job runs the
+  # action from a Windows runner against the Windows OpenSSH server on the
+  # same machine: a real composite run that ends in a real upload. It is the
+  # reduced set the issue proposes as a first step (dry run, overlay, a sync
+  # round-trip); mode-bit assertions mean little against an NTFS server and
+  # are left out.
+  self-test-windows:
+    name: Self-test from a Windows runner
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # OpenSSH Server is a Windows capability, not a download: Windows
+      # Server 2025 ships it installed, older images add it from the OS's
+      # own feature store. The account is a throwaway with a random password,
+      # masked before anything can print it. Windows PowerShell rather than
+      # pwsh, because that is where the LocalAccounts and DISM cmdlets are
+      # native; net user would stop at a Y/N prompt for a password longer
+      # than 14 characters.
+      - name: Start the Windows OpenSSH server
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cap = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
+          Write-Output "OpenSSH Server capability: $($cap.Name) $($cap.State)"
+          if ($cap.State -ne 'Installed') {
+            Add-WindowsCapability -Online -Name $cap.Name | Out-Null
+          }
+          $password = 'Es1!' + [guid]::NewGuid().ToString('N')
+          Write-Output "::add-mask::$password"
+          New-LocalUser -Name easysftp -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          New-Item -ItemType Directory -Force C:\easysftp-selftest | Out-Null
+          icacls C:\easysftp-selftest /grant 'easysftp:(OI)(CI)F' | Out-Null
+          Start-Service sshd
+          for ($i = 0; $i -lt 30; $i++) {
+            if ((Test-NetConnection -ComputerName 127.0.0.1 -Port 22 -WarningAction SilentlyContinue).TcpTestSucceeded) { break }
+            Start-Sleep -Seconds 1
+          }
+          # No BOM: Windows PowerShell's -Encoding utf8 writes one, which
+          # would become part of the variable name.
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "SELFTEST_PASSWORD=$password`n")
+
+      - name: Read host key fingerprints
+        id: hostkey
+        shell: bash
+        run: |
+          fps=$(ssh-keyscan -p 22 127.0.0.1 2>/dev/null | ssh-keygen -lf -)
+          [ -n "$fps" ] || { echo "::error::the Windows OpenSSH server did not answer ssh-keyscan"; exit 1; }
+          {
+            echo 'fingerprints<<EOF'
+            echo "$fps"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+          echo "$fps"
+
+      - name: Create test content
+        shell: bash
+        run: |
+          mkdir -p selftest-site/assets/deep
+          echo "<h1>easySFTP</h1>" > selftest-site/index.html
+          echo "body{}" > selftest-site/assets/style.css
+          echo "x" > selftest-site/assets/deep/app.js
+          echo "do not upload" > selftest-site/debug.log
+
+      - name: Dry run
+        uses: ./
+        with:
+          host: 127.0.0.1
+          port: 22
+          username: easysftp
+          password: ${{ env.SELFTEST_PASSWORD }}
+          host-key: ${{ steps.hostkey.outputs.fingerprints }}
+          source: ./selftest-site/
+          target: /C:/easysftp-selftest/upload/
+          exclude: "*.log"
+          dry-run: true
+
+      - name: Verify dry run changed nothing
+        shell: pwsh
+        run: |
+          if (Test-Path C:\easysftp-selftest\upload) {
+            Write-Output "::error::dry-run created remote files"
+            exit 1
+          }
+
+      - name: Upload
+        id: upload
+        uses: ./
+        with:
+          host: 127.0.0.1
+          port: 22
+          username: easysftp
+          password: ${{ env.SELFTEST_PASSWORD }}
+          host-key: ${{ steps.hostkey.outputs.fingerprints }}
+          source: ./selftest-site/
+          target: /C:/easysftp-selftest/upload/
+          exclude: "*.log"
+
+      # Forward slashes on the wire, backslashes on the runner: the nested
+      # file is what proves the separators were translated both ways.
+      - name: Verify upload
+        shell: pwsh
+        run: |
+          $root = 'C:\easysftp-selftest\upload'
+          foreach ($f in 'index.html', 'assets\style.css', 'assets\deep\app.js') {
+            if (-not (Test-Path -PathType Leaf (Join-Path $root $f))) {
+              Write-Output "::error::$f was not uploaded"
+              exit 1
+            }
+          }
+          if (Test-Path (Join-Path $root 'debug.log')) {
+            Write-Output "::error::ignored file was uploaded"
+            exit 1
+          }
+          if (Get-ChildItem -Recurse $root -Filter '*.easysftp-tmp*') {
+            Write-Output "::error::temporary upload files were left behind"
+            exit 1
+          }
+          if ('${{ steps.upload.outputs.files-uploaded }}' -ne '3') {
+            Write-Output "::error::files-uploaded is '${{ steps.upload.outputs.files-uploaded }}', want 3"
+            exit 1
+          }
+
+      - name: Sync (first run)
+        id: sync1
+        uses: ./
+        with:
+          host: 127.0.0.1
+          port: 22
+          username: easysftp
+          password: ${{ env.SELFTEST_PASSWORD }}
+          host-key: ${{ steps.hostkey.outputs.fingerprints }}
+          source: ./selftest-site/
+          target: /C:/easysftp-selftest/sync/
+          exclude: "*.log"
+          mode: sync
+
+      - name: Remove a local file
+        shell: bash
+        run: rm selftest-site/assets/deep/app.js
+
+      - name: Sync (second run)
+        id: sync2
+        uses: ./
+        with:
+          host: 127.0.0.1
+          port: 22
+          username: easysftp
+          password: ${{ env.SELFTEST_PASSWORD }}
+          host-key: ${{ steps.hostkey.outputs.fingerprints }}
+          source: ./selftest-site/
+          target: /C:/easysftp-selftest/sync/
+          exclude: "*.log"
+          mode: sync
+
+      - name: Verify the sync round-trip
+        shell: pwsh
+        run: |
+          $root = 'C:\easysftp-selftest\sync'
+          if (-not (Test-Path -PathType Leaf (Join-Path $root '.easysftp-manifest.json'))) {
+            Write-Output "::error::the first sync wrote no manifest"
+            exit 1
+          }
+          if (Test-Path (Join-Path $root 'assets\deep')) {
+            Write-Output "::error::the removed file or its emptied directory survived the second sync"
+            exit 1
+          }
+          if (-not (Test-Path -PathType Leaf (Join-Path $root 'assets\style.css'))) {
+            Write-Output "::error::an unchanged file went missing"
+            exit 1
+          }
+          if ('${{ steps.sync1.outputs.files-uploaded }}' -ne '3' -or
+              '${{ steps.sync2.outputs.files-deleted }}' -ne '1' -or
+              '${{ steps.sync2.outputs.files-uploaded }}' -ne '0') {
+            Write-Output "::error::unexpected sync counts: first uploaded ${{ steps.sync1.outputs.files-uploaded }}, second uploaded ${{ steps.sync2.outputs.files-uploaded }} and deleted ${{ steps.sync2.outputs.files-deleted }}"
+            exit 1
+          }
