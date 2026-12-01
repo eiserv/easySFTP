@@ -5,14 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/knownhosts"
+
+	"github.com/eiserv/easySFTP/internal/knownhostsdata"
 )
 
 // conn is one SSH connection with its SFTP session on top. The SSH client is
@@ -92,37 +91,16 @@ func dial(ctx context.Context, cfg Config) (*conn, error) {
 }
 
 // hostKeyCallback verifies the server against raw known_hosts lines, the same
-// material a benchmark run passes to easySFTP.
+// material a benchmark run passes to easySFTP, parsed by the same code
+// (internal/knownhostsdata), so a line easySFTP would reject fails here too.
 //
 // There is deliberately no opt-out here. easySFTP itself has one
 // (allow-any-host-key) because a user's server may be unpinnable; the benchmark
 // always has the keyscan output, so an unverified probe would only be a
-// security hole nobody needs. x/crypto's parser reads files only, so the lines
-// are staged in a temp file that is removed again right after parsing, the same
-// way internal/uploader does it.
+// security hole nobody needs.
 func hostKeyCallback(data string) (ssh.HostKeyCallback, error) {
 	if data == "" {
 		return nil, errors.New("no known-hosts material configured; the probe verifies the server like a real run does")
 	}
-	f, err := os.CreateTemp("", "linkprobe-known-hosts-*")
-	if err != nil {
-		return nil, fmt.Errorf("staging known-hosts: %w", err)
-	}
-	defer os.Remove(f.Name())
-	_, werr := f.WriteString(data + "\n")
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr != nil {
-		return nil, fmt.Errorf("staging known-hosts: %w", werr)
-	}
-	cb, err := knownhosts.New(f.Name())
-	if err != nil {
-		// The parser reports the staging file it read, whose name is a temp path
-		// that is already gone by the time anybody reads the report. The line
-		// number in it is the useful part, so keep the message and drop the path.
-		return nil, fmt.Errorf("parsing known-hosts: %s",
-			strings.ReplaceAll(err.Error(), f.Name(), "known-hosts"))
-	}
-	return cb, nil
+	return knownhostsdata.Callback(data, "linkprobe-known-hosts-*")
 }

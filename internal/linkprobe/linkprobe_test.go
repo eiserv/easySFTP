@@ -254,7 +254,7 @@ func TestMalformedKnownHostsErrorNamesNoTempFile(t *testing.T) {
 		t.Errorf("the error names the staging file: %v", err)
 	}
 	// The line number is the part worth keeping.
-	if !strings.Contains(err.Error(), "known-hosts:1") {
+	if !strings.Contains(err.Error(), "line 1") {
 		t.Errorf("the error lost which line failed: %v", err)
 	}
 }

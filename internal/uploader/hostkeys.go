@@ -6,12 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"slices"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
+
+	"github.com/eiserv/easySFTP/internal/knownhostsdata"
 )
 
 // parseHostKeyFingerprint extracts the SHA256 fingerprint from one host-key
@@ -293,25 +294,8 @@ func (a stringAddr) Network() string { return "tcp" }
 func (a stringAddr) String() string  { return string(a) }
 
 // knownHostsCallback builds a host key verifier from raw OpenSSH known_hosts
-// lines (e.g. ssh-keyscan output). x/crypto's knownhosts parser only reads
-// files, so the lines are staged in a temp file that is removed again right
-// after parsing.
+// lines (e.g. ssh-keyscan output). Every line that is not blank or a comment
+// must parse; see internal/knownhostsdata.
 func knownHostsCallback(data string) (ssh.HostKeyCallback, error) {
-	f, err := os.CreateTemp("", "easysftp-known-hosts-*")
-	if err != nil {
-		return nil, fmt.Errorf("staging known-hosts: %w", err)
-	}
-	defer os.Remove(f.Name())
-	_, werr := f.WriteString(data + "\n")
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr != nil {
-		return nil, fmt.Errorf("staging known-hosts: %w", werr)
-	}
-	cb, err := knownhosts.New(f.Name())
-	if err != nil {
-		return nil, fmt.Errorf("parsing known-hosts: %w", err)
-	}
-	return cb, nil
+	return knownhostsdata.Callback(data, "easysftp-known-hosts-*")
 }

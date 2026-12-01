@@ -51,6 +51,8 @@ internal/metrics/        benchmark instrumentation for one run; off unless a
 internal/linkprobe/      measures the network path to the SFTP server: round-trip
                          time, a control throughput, server load
 internal/gha/            GitHub Actions helpers (outputs, annotations, summary)
+internal/knownhostsdata/ known_hosts lines (a string, not a file) to a host key
+                         check; shared by internal/uploader and internal/linkprobe
 internal/actionmeta/     drift-check tests over action.yml and this guide
 internal/benchmark/      the measurement harness (8 sub-packages: driver, link,
                          report, runner, scenario, schema, stats, store)
