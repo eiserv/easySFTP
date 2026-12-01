@@ -115,6 +115,12 @@ Notes:
   rewrite, no per-directory round-trips. Exception: with `permissions.directories`
   set, every directory of the plan is still chmod'd, per its documented
   "creates or touches" semantics.
+- A change of the requested file mode (`permissions.files`, the `file-mode`
+  input, or a file's local permission bits) reaches unchanged files too: the
+  manifest records the mode each file was deployed with, and a file whose
+  requested mode differs gets one chmod without being re-uploaded. Manifests
+  written by older versions do not record a mode, so the first sync after
+  upgrading sets it once on every file.
 - Case-insensitive targets (Windows OpenSSH on NTFS, macOS servers on default
   APFS, many NAS appliances) are safe for case-only renames: a file whose name
   changed only by case (`Readme.md` to `README.md`, also NFC/NFD differences
@@ -153,7 +159,11 @@ filesystems (ext4, APFS, NTFS) this requires bit-identical timestamps. Build
 systems can deliberately normalize timestamps, though: in a tree with fixed
 modification times (for example, Nix store output), a same-size content change
 can keep the recorded timestamp on every build and repeatedly reuse a stale
-hash. Leave `sync.fast_path: false` for such trees. On filesystems with coarse
+hash. easySFTP always re-hashes a file whose modification time is at or before
+2000-01-01, which covers the common fixed values (Nix's 1970-01-01T00:00:01,
+the 1980 ZIP epoch, `rules_pkg`'s 2000-01-01). A build that pins a later
+timestamp (for example `SOURCE_DATE_EPOCH` set to a constant) is not
+detected, so leave `sync.fast_path: false` for such trees. On filesystems with coarse
 timestamps (FAT stores 2-second mtimes, and some network filesystems round to
 seconds), the window stays as wide as the filesystem's own clock.
 Without `fast_path`, `sync` never misses a content change, because it

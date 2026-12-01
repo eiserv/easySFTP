@@ -21,6 +21,23 @@ func TestRetryBackoffUsesExponentialRangeWithJitter(t *testing.T) {
 	}
 }
 
+// The doubling stops at maxRetryBackoff (issue #323), and a retry number far
+// past the point where 1<<(retry-1) seconds overflows still gets the cap
+// instead of a negative duration that would make rand.Int64N panic.
+func TestRetryBackoffIsCapped(t *testing.T) {
+	for _, retry := range []int{7, 8, 20, 35, 64, 1000} {
+		for range 20 {
+			got := retryBackoff(retry)
+			if got < maxRetryBackoff || got > maxRetryBackoff+maxRetryBackoff/4 {
+				t.Fatalf("retry %d backoff %s is outside [%s, %s]", retry, got, maxRetryBackoff, maxRetryBackoff+maxRetryBackoff/4)
+			}
+		}
+	}
+	if got := retryBackoff(6); got < 32*time.Second || got > 40*time.Second {
+		t.Errorf("retry 6 backoff %s, want the uncapped 32s plus jitter", got)
+	}
+}
+
 func TestUploadTempPathHasOneDefinition(t *testing.T) {
 	if got := uploadTempPath("/www/app.js", 42); got != "/www/app.js"+tmpSuffix+".42" {
 		t.Fatalf("upload temp path = %q", got)

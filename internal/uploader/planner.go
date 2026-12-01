@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -245,6 +246,12 @@ func buildPlan(pair config.UploadPair, strategy config.Strategy, opts planOption
 	return p, nil
 }
 
+// normalizedMTimeCutoff is the newest modification time, in unix nanoseconds,
+// that hashPlanFiles treats as normalized rather than real:
+// 2000-01-01T00:00:00Z. It also covers the 0 that marks an entry with no
+// usable mtime (v1 and v2 manifests, see readManifest).
+var normalizedMTimeCutoff = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC).UnixNano()
+
 // dirsForFiles returns the set of ancestor directories of the given files,
 // sorted so parents come before their children (creation order is safe).
 func dirsForFiles(files []fileItem) []string {
@@ -275,6 +282,15 @@ func dirsForFiles(files []fileItem) []string {
 // v2 entries (whole-second mtimes, not comparable to the nanosecond values
 // recorded now) that way, so upgrading from an older manifest costs one full
 // re-hash and nothing more.
+//
+// A file whose mtime is at or before normalizedMTimeCutoff is always re-hashed
+// too. Such a timestamp is not a modification time but a normalized one (Nix
+// store paths carry mtime 1, ZIP and wheel tooling the 1980 DOS epoch,
+// rules_pkg's portable_mtime 2000-01-01), and in a tree like that the size is
+// the only thing left for the quick check to compare: a same-size edit, a
+// version string going from 1.2.3 to 1.2.4, would reuse the stale hash on
+// every run and never deploy (issue #323). Real build caches have real
+// timestamps, so this costs them nothing.
 func hashPlanFiles(ctx context.Context, files []fileItem, concurrency int, cached map[string]manifestEntry) error {
 	g, ctx := errgroup.WithContext(ctx)
 	g.SetLimit(concurrency)
@@ -283,7 +299,7 @@ func hashPlanFiles(ctx context.Context, files []fileItem, concurrency int, cache
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if entry, ok := cached[files[i].rel]; ok && entry.MTime != 0 &&
+			if entry, ok := cached[files[i].rel]; ok && entry.MTime > normalizedMTimeCutoff &&
 				entry.Size == files[i].size && entry.MTime == files[i].mtime {
 				files[i].hash = entry.Hash
 				return nil

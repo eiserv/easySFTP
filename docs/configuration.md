@@ -230,7 +230,7 @@ upgrading the server, and enable only the one algorithm the server needs.
 
 | Field | Default | Description |
 |---|---|---|
-| `retries` | `2` | Retries per file on transient errors, and the reconnect budget for dropped connections. Failures the server reports with a permanent status code are never retried; see [which upload failures are retried](troubleshooting.md#which-upload-failures-easysftp-retries). `0` disables. |
+| `retries` | `2` | Retries per file on transient errors, and the reconnect budget for dropped connections. Failures the server reports with a permanent status code are never retried; see [which upload failures are retried](troubleshooting.md#which-upload-failures-easysftp-retries). The wait before each retry doubles from one second and is capped at a minute (plus up to 25% jitter). `0` disables; at most `20`. |
 | `timeout` | `30` | Connection timeout in seconds, covering the whole initial connection: the TCP dial, the SSH handshake of every hop (including through a jump host) and the SFTP session setup. A server that accepts and then stalls fails here instead of hanging the run. `0` disables. Capped at `86400` (a day). |
 | `stall_timeout` | `0` (off) | Abort when active remote operations make no progress for this many seconds. Capped at `86400` (a day). |
 | `concurrency` | `auto` | Files uploaded in parallel, and independent remote metadata requests such as directory setup, stale-temp cleanup, scans and deletes. `auto` sizes it to the work (see [transfer tuning](tuning.md)). Sync hashing uses the runner's available Go CPU parallelism independently. |
@@ -335,7 +335,8 @@ In inline mode the same three settings are the `file-mode`, `dir-mode` and
 > which some web servers reject and security scans flag. Set `files: "0644"`
 > (and `directories: "0755"`) explicitly when you deploy from a Windows
 > runner, or the equivalent `file-mode` / `dir-mode` inputs if you deploy
-> inline.
+> inline. Under `mode: sync` the next run applies the new mode to files that
+> are already deployed as well, not only to the ones whose content changes.
 
 #### `sync`
 

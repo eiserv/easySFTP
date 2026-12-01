@@ -296,6 +296,12 @@ const (
 	defaultTimeoutSec         = 30
 )
 
+// MaxRetries bounds advanced.retries. The same number is each file's retry
+// budget and the run's reconnect budget, and every retry waits up to about a
+// minute (the backoff cap in internal/uploader), so 20 still means a quarter
+// of an hour of waiting on a single file before it gives up (issue #323).
+const MaxRetries = 20
+
 // Defaults returns the configuration a run starts from before a single input
 // or config-file field is read.
 //
@@ -517,6 +523,8 @@ func (c *Config) validate() error {
 		return fmt.Errorf("advanced.connections must be at least 1, got %d", c.Connections)
 	case c.Retries < 0:
 		return fmt.Errorf("advanced.retries must not be negative, got %d", c.Retries)
+	case c.Retries > MaxRetries:
+		return fmt.Errorf("advanced.retries must be at most %d, got %d: each retry waits up to a minute, so a larger budget only makes a dead server fail later", MaxRetries, c.Retries)
 	case c.Timeout < 0:
 		return fmt.Errorf("advanced.timeout must not be negative (use 0 to disable the timeout), got %d", int(c.Timeout/time.Second))
 	case c.StallTimeout < 0:
