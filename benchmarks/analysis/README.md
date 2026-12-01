@@ -46,8 +46,12 @@ python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 ```
 
 ```bash
-pip install -r benchmarks/analysis/requirements.txt
+pip install --require-hashes -r benchmarks/analysis/requirements.txt
 ```
+
+`requirements.txt` is generated from `requirements.in` and pins every package,
+transitive ones included, by version and by hash; its header has the command
+that regenerates it.
 
 Every command takes zero or more stored files and falls back to the newest one
 of the kind it needs (`benchmarks/latest.json` for a run, the newest
@@ -252,7 +256,8 @@ checks have nothing to say about a change to the uploader.
 ## Adding to this
 
 Keep it reproducible and keep it optional: read only the canonical files, pin
-what you import in `requirements.txt`, and do not reach into `internal/` or
+what you import in `requirements.in` and regenerate the hashed
+`requirements.txt` from it, and do not reach into `internal/` or
 shell out to the harness. Schema knowledge belongs in `benchdata.py`, drawing
 in `plot.py`, and a new command needs a row in the table above, a paragraph
 under "Reading the plots" and a case in `test_plot.py`. If an analysis turns

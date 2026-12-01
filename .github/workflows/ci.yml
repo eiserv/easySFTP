@@ -166,11 +166,13 @@ jobs:
           cache: pip
           cache-dependency-path: benchmarks/analysis/requirements.txt
 
-      # matplotlib is the only dependency, pinned there so a plot made today
-      # can be remade next year.
+      # matplotlib is the only direct dependency (requirements.in), and
+      # requirements.txt pins it and everything it pulls in by version and
+      # hash, so a plot made today can be remade next year and pip refuses a
+      # file nobody pinned (issue #354).
       - name: Install the analysis dependencies
         if: steps.scope.outputs.run == 'true'
-        run: pip install -r benchmarks/analysis/requirements.txt
+        run: pip install --require-hashes -r benchmarks/analysis/requirements.txt
 
       - name: Run the analysis self-checks
         if: steps.scope.outputs.run == 'true'

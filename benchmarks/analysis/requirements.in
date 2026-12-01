@@ -1,0 +1,16 @@
+# The direct dependencies of the analysis layer, pinned so a plot made today
+# can be remade next year. Only what plot.py imports directly; numpy and the
+# rest arrive with matplotlib. The self-checks (test_plot.py) use unittest
+# from the standard library and add nothing here.
+#
+# This is the input. requirements.txt is generated from it, with every
+# transitive package pinned and hashed (issue #354); install that one, with
+# --require-hashes. After changing this file, regenerate it with:
+#
+#   uv pip compile benchmarks/analysis/requirements.in --universal \
+#     --python-version 3.12 --generate-hashes \
+#     -o benchmarks/analysis/requirements.txt
+#
+# This file is for the optional analysis layer only. Running, storing or
+# validating a benchmark needs none of it (issue #190).
+matplotlib==3.10.0
