@@ -29,6 +29,7 @@ type actionStep struct {
 	Name string            `yaml:"name"`
 	If   string            `yaml:"if"`
 	Uses string            `yaml:"uses"`
+	With map[string]string `yaml:"with"`
 	Env  map[string]string `yaml:"env"`
 }
 
@@ -174,5 +175,23 @@ func TestActionMetadata(t *testing.T) {
 	}
 	for name := range conditions {
 		t.Errorf("step %q is missing", name)
+	}
+
+	// The source build's setup-go must not try to cache (issue #353). Its key
+	// is a hash of go.sum, @actions/glob hashes only files inside
+	// GITHUB_WORKSPACE, and a consumer's copy of the action lives outside it,
+	// so caching only ever produced a "Restore cache failed" warning. The
+	// self-test runs "uses: ./" inside the workspace and cannot notice a
+	// regression, which is why it is pinned here.
+	for _, step := range action.Runs.Steps {
+		if step.Name != "Set up Go" {
+			continue
+		}
+		if step.With["cache"] != "false" {
+			t.Errorf("Set up Go: cache = %q, want \"false\" (issue #353)", step.With["cache"])
+		}
+		if dep, ok := step.With["cache-dependency-path"]; ok {
+			t.Errorf("Set up Go: cache-dependency-path %q is set although caching is off", dep)
+		}
 	}
 }

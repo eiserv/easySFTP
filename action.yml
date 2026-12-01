@@ -299,13 +299,20 @@ runs:
         # check, which then warns instead of failing the deploy.
         GH_TOKEN: ${{ github.token }}
 
+    # No module cache, on purpose (issue #353). setup-go keys its cache on a
+    # hash of go.sum, and @actions/glob hashes only files inside
+    # GITHUB_WORKSPACE. A consumer's copy of this action lives under the
+    # runner's _actions directory, outside it, so the key came out empty,
+    # setup-go warned "Restore cache failed" on every source build and cached
+    # nothing. The self-test cannot see that: it runs "uses: ./", inside the
+    # workspace. Note that this step also puts this Go on PATH and exports
+    # GOROOT for the rest of the caller's job; docs/security.md says so.
     - name: Set up Go
       if: steps.prepare.outputs.build-mode == 'source'
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: ${{ steps.prepare.outputs.action-dir }}/go.mod
-        cache: true
-        cache-dependency-path: ${{ steps.prepare.outputs.action-dir }}/go.sum
+        cache: false
 
     - name: Build easySFTP
       if: steps.prepare.outputs.build-mode == 'source'

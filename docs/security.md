@@ -246,8 +246,13 @@ Apache (vhost or `.htaccess`):
   release binary can never be substituted, and the executed artifact is
   covered entirely by the ref you pinned. That source build is the escape
   hatch for a policy that will not accept a run-time download at all; it costs
-  a Go build, roughly 30 to 60 seconds. The build mode is selected
-  automatically from the ref; there is no `build-mode` input to get wrong.
+  a Go build, roughly 30 to 60 seconds, and no module cache is kept between
+  runs. It installs Go with `actions/setup-go`, which puts that Go version
+  (the one easySFTP's `go.mod` names) on `PATH` and exports `GOROOT` for every
+  later step of the same job, so build or test your own Go code before the
+  deploy step, or set up your Go version again after it. The build mode is
+  selected automatically from the ref; there is no `build-mode` input to get
+  wrong.
 - Exact version **tags** (`v3.0.0`) are immutable once published; `v3` and
   `v3.0` are rolling tags, see [RELEASING.md](RELEASING.md#tag-policy). The
   release **assets** behind an exact tag are a separate thing and are mutable,
