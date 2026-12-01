@@ -815,7 +815,17 @@ jobs:
           New-LocalUser -Name easysftp -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
           New-Item -ItemType Directory -Force C:\easysftp-selftest | Out-Null
           icacls C:\easysftp-selftest /grant 'easysftp:(OI)(CI)F' | Out-Null
+          # The first start writes the default sshd_config and host keys.
+          # Password logins are then switched on explicitly instead of
+          # trusting whatever the runner image ships: the first occurrence of
+          # a keyword wins in sshd_config, so the line goes on top.
           Start-Service sshd
+          $config = Join-Path $env:ProgramData 'ssh\sshd_config'
+          $lines = @('PasswordAuthentication yes') + (Get-Content $config)
+          [IO.File]::WriteAllLines($config, $lines)
+          Restart-Service sshd
+          & (Join-Path $env:WINDIR 'System32\OpenSSH\sshd.exe') -T |
+            Select-String -Pattern '^(passwordauthentication|kbdinteractiveauthentication|authenticationmethods|allowusers|allowgroups|denyusers|denygroups) '
           for ($i = 0; $i -lt 30; $i++) {
             if ((Test-NetConnection -ComputerName 127.0.0.1 -Port 22 -WarningAction SilentlyContinue).TcpTestSucceeded) { break }
             Start-Sleep -Seconds 1
@@ -959,3 +969,11 @@ jobs:
             Write-Output "::error::unexpected sync counts: first uploaded ${{ steps.sync1.outputs.files-uploaded }}, second uploaded ${{ steps.sync2.outputs.files-uploaded }} and deleted ${{ steps.sync2.outputs.files-deleted }}"
             exit 1
           }
+
+      # The server's side of a failed login is only in the Windows event log.
+      - name: Show the OpenSSH server log
+        if: failure()
+        shell: powershell
+        run: |
+          Get-WinEvent -LogName 'OpenSSH/Operational' -MaxEvents 40 -ErrorAction SilentlyContinue |
+            Sort-Object TimeCreated | Format-Table -AutoSize -Wrap TimeCreated, Message
