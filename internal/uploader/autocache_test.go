@@ -470,3 +470,46 @@ func TestAutoCacheConfirmSaysWhatItDid(t *testing.T) {
 		t.Errorf("the hit was not reported: %v", log.infos)
 	}
 }
+
+// TestAutoCacheDryRunWritesNothing (issue #358): a dry run moves no bytes, so
+// it has nothing to add to the record, and counting it spent the record's
+// reuse and ceiling-carry budgets on previews. It still reads the cache (its
+// preview shows the decision the real run takes) but leaves the file exactly
+// as it found it: absent before the first real run, byte for byte after it.
+func TestAutoCacheDryRunWritesNothing(t *testing.T) {
+	srv := startTestServer(t)
+	local := t.TempDir()
+	poolTree(t, local, 40)
+	path := filepath.Join(t.TempDir(), "cache", "auto.json")
+
+	cfg := autoConfig(srv)
+	cfg.AutoCachePath = path
+	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www"}}
+
+	dry := *cfg
+	dry.DryRun = true
+	if _, err := Run(context.Background(), &dry, testLogger{t}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("a dry run created the cache file (stat: %v)", err)
+	}
+
+	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(context.Background(), &dry, testLogger{t}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatalf("a dry run rewrote the cache:\nbefore %s\nafter  %s", before, after)
+	}
+}

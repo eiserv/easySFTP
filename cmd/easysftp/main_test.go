@@ -215,6 +215,27 @@ func TestReportStatsMultiDeploymentBreakdown(t *testing.T) {
 	}
 }
 
+// The Configuration row renders the config path through mdCodeCell like the
+// deployments table does (issue #358, item 5): a "|" in the path must not
+// split the row, and a backtick must not end the code span early.
+func TestReportStatsConfigPathCellIsEscaped(t *testing.T) {
+	summaryPath := filepath.Join(t.TempDir(), "summary")
+	t.Setenv("GITHUB_OUTPUT", filepath.Join(t.TempDir(), "output"))
+	t.Setenv("GITHUB_STEP_SUMMARY", summaryPath)
+
+	stats := &uploader.Stats{Duration: time.Second}
+	reportStats(&config.Config{ConfigPath: "deploy|a`b.yml", KnownHosts: "line"}, stats, "uploaded", nil)
+
+	summary, err := os.ReadFile(summaryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "| Configuration | ``deploy\\|a`b.yml`` (version 3) |"
+	if !strings.Contains(string(summary), want) {
+		t.Errorf("summary does not contain %q:\n%s", want, summary)
+	}
+}
+
 func TestReportStatsSingleInlineDeploymentHasNoBreakdown(t *testing.T) {
 	summaryPath := filepath.Join(t.TempDir(), "summary")
 	t.Setenv("GITHUB_OUTPUT", filepath.Join(t.TempDir(), "output"))

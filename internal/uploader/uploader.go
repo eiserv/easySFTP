@@ -164,7 +164,14 @@ func Run(ctx context.Context, cfg *config.Config, log Logger) (*Stats, error) {
 	defer func() {
 		granted, refused := sess.granted()
 		cache.report()
-		cache.save(tune.cacheObservation(runWork, granted, refused), log, cfg.Debug())
+		// A dry run reads and validates the record, so its preview shows the
+		// decision the real run will take, but it writes nothing back: it moved
+		// no bytes, so it has no measurement to add, and counting it would
+		// spend the record's reuse and ceiling-carry budgets on previews
+		// (issue #358).
+		if !cfg.DryRun {
+			cache.save(tune.cacheObservation(runWork, granted, refused), log, cfg.Debug())
+		}
 	}()
 
 	keepaliveCtx, stopKeepalives := context.WithCancel(ctx)
@@ -219,6 +226,14 @@ func Run(ctx context.Context, cfg *config.Config, log Logger) (*Stats, error) {
 // deployment, the core of the default (non-verbose) log output.
 func logDeploymentSummary(cfg *config.Config, pair config.UploadPair, ds DeploymentStats, log Logger) {
 	if cfg.DryRun {
+		// The directories a clean would remove are named here too, like in
+		// the real run's line below: the preview's job summary counts them,
+		// and its log line should not disagree with it (issue #358).
+		if ds.DirsDeleted > 0 {
+			log.Infof("deployment %s: %d file(s) to upload (%s), %d to delete, %d director(y/ies) to remove, %d unchanged (dry-run)",
+				pair.Label(), ds.FilesUploaded, HumanSize(ds.BytesUploaded), ds.FilesDeleted, ds.DirsDeleted, ds.FilesSkipped)
+			return
+		}
 		log.Infof("deployment %s: %d file(s) to upload (%s), %d to delete, %d unchanged (dry-run)",
 			pair.Label(), ds.FilesUploaded, HumanSize(ds.BytesUploaded), ds.FilesDeleted, ds.FilesSkipped)
 		return
