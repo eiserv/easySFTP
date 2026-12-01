@@ -813,6 +813,12 @@ jobs:
           $password = 'Es1!' + [guid]::NewGuid().ToString('N')
           Write-Output "::add-mask::$password"
           New-LocalUser -Name easysftp -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          # The image's sshd_config admits only "AllowGroups administrators
+          # "openssh users"", and sshd reports anybody else as an invalid user.
+          if (-not (Get-LocalGroup -Name 'OpenSSH Users' -ErrorAction SilentlyContinue)) {
+            New-LocalGroup -Name 'OpenSSH Users' | Out-Null
+          }
+          Add-LocalGroupMember -Group 'OpenSSH Users' -Member easysftp
           New-Item -ItemType Directory -Force C:\easysftp-selftest | Out-Null
           icacls C:\easysftp-selftest /grant 'easysftp:(OI)(CI)F' | Out-Null
           # The first start writes the default sshd_config and host keys.
