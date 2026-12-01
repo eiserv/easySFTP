@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"runtime"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/pkg/sftp"
 
@@ -48,10 +50,30 @@ var maxManifestBytes int64 = 64 << 20
 // invisible to the fast path, so the file was silently never re-uploaded
 // (issue #162). Nanoseconds narrow that window to the filesystem's actual
 // timestamp granularity.
+//
+// Mode is the permission mode the run that wrote the entry requested for the
+// file (see requestedMode). It is a pointer so an entry written before the
+// field existed reads as "not recorded" rather than as mode 0000. The field is
+// optional, so it needs no new manifest version: an older easySFTP ignores it.
 type manifestEntry struct {
-	Hash  string `json:"hash"`
-	Size  int64  `json:"size"`
-	MTime int64  `json:"mtime"` // local modification time at upload, unix nanoseconds
+	Hash  string  `json:"hash"`
+	Size  int64   `json:"size"`
+	MTime int64   `json:"mtime"` // local modification time at upload, unix nanoseconds
+	Mode  *uint32 `json:"mode,omitempty"`
+}
+
+// newManifestEntry records f as this run deploys it, mode being the one the
+// run requests for it.
+func newManifestEntry(f fileItem, mode fs.FileMode) manifestEntry {
+	m := uint32(mode.Perm())
+	return manifestEntry{Hash: f.hash, Size: f.size, MTime: f.mtime, Mode: &m}
+}
+
+// modeMatches reports whether the entry records mode as the one requested.
+// An entry without a recorded mode never matches, so the first sync after
+// upgrading sets the mode once on every unchanged file.
+func (e manifestEntry) modeMatches(mode fs.FileMode) bool {
+	return e.Mode != nil && fs.FileMode(*e.Mode) == mode.Perm()
 }
 
 // manifest records what the last sync uploaded, keyed by relative path.
@@ -105,10 +127,22 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 
 	local := make(map[string]manifestEntry, len(p.files))
 	var upload []fileItem
+	// The chmod happens inside uploadFile, so a file whose content did not
+	// change never had a new permissions.files (or file-mode, or local mode
+	// bits) applied, which left the files the Windows-runner note tells users
+	// to fix with files: "0644" world-writable under sync. The manifest
+	// records the requested mode, and an unchanged file whose mode differs
+	// gets one chmod (issue #323).
+	var rechmod []fileItem
 	for _, f := range p.files {
-		local[f.rel] = manifestEntry{Hash: f.hash, Size: f.size, MTime: f.mtime}
-		if e, ok := old.Files[f.rel]; !ok || e.Hash != f.hash {
+		mode := requestedMode(cfg, f)
+		local[f.rel] = newManifestEntry(f, mode)
+		e, ok := old.Files[f.rel]
+		switch {
+		case !ok || e.Hash != f.hash:
 			upload = append(upload, f)
+		case !e.modeMatches(mode):
+			rechmod = append(rechmod, f)
 		}
 	}
 
@@ -210,10 +244,10 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 		// clearCollideParents, and removes the directory that stayed behind
 		// (review of #297).
 		recoveryFilesGone := func() {
-			writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, make([]bool, len(upload)), preDeleted), log)
+			writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, make([]bool, len(upload)), preDeleted, cfg), log)
 		}
 		recoveryCollisionLive := func() {
-			writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, make([]bool, len(upload)), nil), log)
+			writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, make([]bool, len(upload)), nil, cfg), log)
 		}
 		if cerr != nil {
 			recoveryFilesGone()
@@ -248,7 +282,7 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 	// file; see uploadFiles and issue #186.
 	completed, err := uploadFiles(ctx, cfg, sess, upload, p.files, dirs, p.remoteDirs, base, stats, verb, watch, false, log)
 	if err != nil {
-		writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, completed, preDeleted), log)
+		writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, completed, preDeleted, cfg), log)
 		return err
 	}
 
@@ -269,10 +303,25 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 	endSweep()
 	if deleteErr != nil {
 		allDeleted := append(append([]string{}, preDeleted...), deleted...)
-		writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, completed, allDeleted), log)
+		writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, completed, allDeleted, cfg), log)
 		return deleteErr
 	}
 	stats.FilesSkipped += len(p.files) - len(upload)
+
+	if len(rechmod) > 0 {
+		log.Infof("%ssync: setting the file mode on %d unchanged file(s) whose requested mode changed since they were uploaded, or was not recorded yet",
+			verb, len(rechmod))
+		if !cfg.DryRun {
+			endChmod := metrics.Phase("chmod_unchanged")
+			err := chmodUnchanged(ctx, cfg, sess, watch, rechmod, log)
+			endChmod()
+			if err != nil {
+				allDeleted := append(append([]string{}, preDeleted...), deleted...)
+				writeRecoveryManifest(ctx, cfg, sess, watch, base, mergedManifest(old, upload, completed, allDeleted, cfg), log)
+				return err
+			}
+		}
+	}
 
 	if cfg.DryRun {
 		return nil
@@ -296,6 +345,39 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 		return fmt.Errorf("writing sync manifest in %q: %w", base, err)
 	}
 	return nil
+}
+
+// chmodUnchanged sets the requested mode on files sync is not uploading,
+// through the session's bounded worker pool like the dir-mode pass, each in
+// its own sess.do so a dropped connection redials. A refusal is best effort,
+// exactly as in uploadFile: it warns once per deployment when the mode is an
+// explicit override and stays silent for a mirrored local mode. Only a
+// connection that cannot be re-established fails the run.
+func chmodUnchanged(ctx context.Context, cfg *config.Config, sess *session, watch *stallWatchdog, files []fileItem, log Logger) error {
+	var warned atomic.Bool
+	return runBounded(ctx, sess.workers(len(files)), len(files), func(groupCtx context.Context, i int) error {
+		f := files[i]
+		mode := requestedMode(cfg, f)
+		var refused error
+		err := sess.do(groupCtx, watch, func(client *sftp.Client) error {
+			done := metrics.Op("sftp_chmod")
+			err := client.Chmod(f.remotePath, mode)
+			done(err)
+			watch.tick()
+			if err != nil && !isConnError(err) {
+				refused = err
+				return nil
+			}
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		if refused != nil && cfg.FileMode != nil && !warned.Swap(true) {
+			log.Warningf("could not set file-mode %04o on %s (server may reject SETSTAT); not warning again for this deployment: %v", mode, f.remotePath, refused)
+		}
+		return nil
+	})
 }
 
 // summarizePaths joins up to limit paths for a log line and says how many
@@ -526,14 +608,14 @@ func clearCollideParents(ctx context.Context, cfg *config.Config, sess *session,
 // files that did upload get their new entry, files that were actually deleted
 // drop out, and everything else keeps its old entry, so the manifest keeps
 // matching what is really on the server.
-func mergedManifest(old manifest, upload []fileItem, completed []bool, deleted []string) manifest {
+func mergedManifest(old manifest, upload []fileItem, completed []bool, deleted []string, cfg *config.Config) manifest {
 	files := make(map[string]manifestEntry, len(old.Files))
 	for rel, e := range old.Files {
 		files[rel] = e
 	}
 	for i, f := range upload {
 		if completed[i] {
-			files[f.rel] = manifestEntry{Hash: f.hash, Size: f.size, MTime: f.mtime}
+			files[f.rel] = newManifestEntry(f, requestedMode(cfg, f))
 		}
 	}
 	for _, rel := range deleted {

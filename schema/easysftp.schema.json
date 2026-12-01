@@ -155,9 +155,10 @@
       "additionalProperties": false,
       "properties": {
         "retries": {
-          "description": "Retries per file on transient errors, and the reconnect budget for dropped connections. Defaults to 2; 0 disables retries.",
+          "description": "Retries per file on transient errors, and the reconnect budget for dropped connections. Defaults to 2; 0 disables retries. At most 20; the wait before each retry doubles from one second up to a minute.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 20
         },
         "timeout": {
           "description": "Connection timeout in seconds. Defaults to 30; 0 disables the timeout. Capped at a day (86400).",

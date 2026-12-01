@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -397,6 +398,37 @@ advanced:
 	}
 	if cfg.Retries != 0 || cfg.Timeout != 0 {
 		t.Errorf("explicit zeros must win over the defaults, got retries=%d timeout=%s", cfg.Retries, cfg.Timeout)
+	}
+}
+
+// advanced.retries is bounded (issue #323): the maximum itself loads, one
+// past it is refused with the reason, before anything connects.
+func TestLoadConfigModeRetriesIsBounded(t *testing.T) {
+	for _, tc := range []struct {
+		retries int
+		wantErr bool
+	}{{MaxRetries, false}, {MaxRetries + 1, true}} {
+		setConfigModeEnv(t, fmt.Sprintf(`version: 3
+connection:
+  host: sftp.example.com
+  username: deploy
+  host_key: SHA256:abc
+deployments:
+  website:
+    source: ./dist/
+    target: /www/
+advanced:
+  retries: %d
+`, tc.retries))
+		cfg, err := Load()
+		switch {
+		case tc.wantErr && (err == nil || !strings.Contains(err.Error(), "advanced.retries must be at most")):
+			t.Errorf("retries %d: want the upper-bound error, got %v", tc.retries, err)
+		case !tc.wantErr && err != nil:
+			t.Errorf("retries %d: %v", tc.retries, err)
+		case !tc.wantErr && cfg.Retries != tc.retries:
+			t.Errorf("retries %d loaded as %d", tc.retries, cfg.Retries)
+		}
 	}
 }
 

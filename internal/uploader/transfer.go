@@ -194,11 +194,7 @@ func uploadFiles(ctx context.Context, cfg *config.Config, sess *session, files, 
 				completed[i] = true
 				return nil
 			}
-			mode := f.mode.Perm()
-			if cfg.FileMode != nil {
-				mode = *cfg.FileMode
-			}
-			n, err := uploadFileWithRetry(ctx, env, f, i, mode)
+			n, err := uploadFileWithRetry(ctx, env, f, i, requestedMode(cfg, f))
 			if err != nil {
 				return err
 			}
@@ -232,6 +228,17 @@ func uploadFiles(ctx context.Context, cfg *config.Config, sess *session, files, 
 		sess.tune.observe(work, sent, time.Since(uploadStart), streams)
 	}
 	return completed, runErr
+}
+
+// requestedMode is the mode a run asks the server for on f: the file-mode
+// override when one is set, the local permission bits otherwise. Sync records
+// it in the manifest, so a change to either is re-applied to files whose
+// content did not change (issue #323).
+func requestedMode(cfg *config.Config, f fileItem) fs.FileMode {
+	if cfg.FileMode != nil {
+		return *cfg.FileMode
+	}
+	return f.mode.Perm()
 }
 
 // uploadFile atomically uploads one file: it streams the content into a

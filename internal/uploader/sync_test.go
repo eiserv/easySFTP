@@ -306,6 +306,48 @@ func TestHashPlanFilesFastPathMissOnMismatch(t *testing.T) {
 	}
 }
 
+// A normalized timestamp (Nix's mtime 1, the 1980 ZIP epoch, rules_pkg's
+// 2000-01-01) is identical on every build, so it says nothing about whether
+// the content changed: the fast path must re-hash such a file even when size
+// and mtime both match the manifest (issue #323). A real timestamp just past
+// the cutoff still hits.
+func TestHashPlanFilesFastPathIgnoresNormalizedMTimes(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "version.txt")
+	if err := os.WriteFile(p, []byte("1.2.4"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want, err := hashFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		mtime time.Time
+		reuse bool
+	}{
+		{"nix store", time.Unix(1, 0), false},
+		{"zip epoch", time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC), false},
+		{"rules_pkg portable_mtime", time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), false},
+		{"a real timestamp", time.Date(2000, 1, 1, 0, 0, 1, 0, time.UTC), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mtime := tc.mtime.UnixNano()
+			files := []fileItem{{localPath: p, rel: "version.txt", size: 5, mtime: mtime}}
+			cached := map[string]manifestEntry{"version.txt": {Hash: "hash-of-1.2.3", Size: 5, MTime: mtime}}
+			if err := hashPlanFiles(context.Background(), files, 1, cached); err != nil {
+				t.Fatal(err)
+			}
+			switch got := files[0].hash; {
+			case tc.reuse && got != "hash-of-1.2.3":
+				t.Errorf("a real timestamp no longer takes the fast path: %q", got)
+			case !tc.reuse && got != want:
+				t.Errorf("a normalized timestamp reused the stale hash: %q", got)
+			}
+		})
+	}
+}
+
 // A manifest written by an older easySFTP version (v1: hash only, no
 // size/mtime) must still be read correctly; an upgrade re-hashes once, then
 // starts writing v2 manifests with the fast-path fields populated.
