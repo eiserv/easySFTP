@@ -34,7 +34,9 @@ only once the transfer fully succeeded. A broken connection never leaves a
 half-written file where the live one was. Servers without
 `posix-rename@openssh.com` cannot do that swap in one step, so easySFTP parks
 the live file under `<name>.easysftp-tmp.bak` first and puts it back if the
-rename fails: the target is briefly missing there, but never lost.
+rename fails: the target is briefly missing there, but never lost. If the run
+is killed between those two steps, the next run finds the backup next to a
+missing `<name>` and renames it back before doing anything else with it.
 
 ### `advanced.skip_unchanged`: skip same-size files
 

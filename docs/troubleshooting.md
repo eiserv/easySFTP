@@ -219,8 +219,11 @@ live file is first moved aside to `<path>.easysftp-tmp.bak`, the upload is
 renamed into place, and the backup is removed; if the rename fails, the backup
 is put back, so a failed publish never costs you the file it was replacing.
 A hard kill mid-upload (a cancelled workflow past its grace period, a job
-timeout, a reclaimed runner) can leave either file behind; both are safe to
-delete manually.
+timeout, a reclaimed runner) can leave either file behind. A
+`.easysftp-tmp.<n>` file is always safe to delete manually. A
+`.easysftp-tmp.bak` file is safe to delete only while `<path>` itself exists;
+if `<path>` is missing, the backup is your live file, so rename it back
+instead (the next deploy does that for you).
 
 If **every** overwrite fails this way while new files upload fine, the server
 is refusing the rename rather than lacking the extension: easySFTP only falls
@@ -233,7 +236,10 @@ that forbids replacing them. See
 Later deploys clean these up automatically: before uploading, every run
 sweeps the directories receiving files in that run, plus the deployment's
 target directory itself, and removes temp files older than an hour (logged
-as `removed stale temporary file ...`). Nothing above the target directory
+as `removed stale temporary file ...`). The one exception is a
+`*.easysftp-tmp.bak` whose original name is missing: that is a live file an
+interrupted run had moved aside, and it is renamed back instead (logged as a
+warning, `restored <path> from ...`). Nothing above the target directory
 is ever listed or touched. The age margin keeps the sweep from deleting a
 concurrently running deploy's in-progress upload. The sweep intentionally
 runs in every mode, `overlay` included, and is on by default: even though
