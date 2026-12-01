@@ -5,6 +5,23 @@ New entries are generated automatically by [Release Please](https://github.com/g
 from [Conventional Commits](https://www.conventionalcommits.org/); this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.7](https://github.com/eiserv/easySFTP/compare/v3.8.6...v3.8.7) (2026-12-01)
+
+
+### Bug Fixes
+
+* **benchmarks:** stop within_noise calling identical builds different two times in three ([#346](https://github.com/eiserv/easySFTP/issues/346)) ([c29dbf0](https://github.com/eiserv/easySFTP/commit/c29dbf0532ff19d4bf826d693bfffd14480fb3ce))
+* **config:** warn when a clean deployment wipes an earlier deployment's upload ([#343](https://github.com/eiserv/easySFTP/issues/343)) ([8c5da02](https://github.com/eiserv/easySFTP/commit/8c5da02ba6805d2cccd5ed7279d48babaa1d4c6d))
+* **uploader:** leave a previously synced file on the server once it is excluded ([#341](https://github.com/eiserv/easySFTP/issues/341)) ([b827a6b](https://github.com/eiserv/easySFTP/commit/b827a6be15226d2a7045628599a1055d01b78b8e))
+* **uploader:** re-apply a changed file mode under sync, cap the retry backoff ([#345](https://github.com/eiserv/easySFTP/issues/345)) ([516507d](https://github.com/eiserv/easySFTP/commit/516507d6533049cca235e02bc1198253f71e46a6))
+* **uploader:** report a refused keyboard-interactive as the auth failure it is ([#350](https://github.com/eiserv/easySFTP/issues/350)) ([b34d5a8](https://github.com/eiserv/easySFTP/commit/b34d5a861b479cdd089a84b50dee405e82f00b4e))
+* **uploader:** restore a parked .easysftp-tmp.bak instead of deleting the only copy ([#342](https://github.com/eiserv/easySFTP/issues/342)) ([59ddc42](https://github.com/eiserv/easySFTP/commit/59ddc42ca27ab82acdf139c685deceb339e513dd))
+
+
+### Documentation
+
+* **strategies:** state clean mode's downtime window ([#349](https://github.com/eiserv/easySFTP/issues/349)) ([7fe4d88](https://github.com/eiserv/easySFTP/commit/7fe4d8820e958e7418b9ec0e2942fd76a19bf5f5))
+
 ## [3.8.6](https://github.com/eiserv/easySFTP/compare/v3.8.5...v3.8.6) (2026-10-22)
 
 
