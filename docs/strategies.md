@@ -128,7 +128,9 @@ Notes:
   new one is uploaded, never after. A delete after the upload would remove the
   file the run just wrote, because both spellings are one directory entry
   there; the delete-first order is what lets the new spelling take effect at
-  all.
+  all. On a case-sensitive server a directory renamed only by case
+  (`Assets/` to `assets/`) is a separate directory, and the old one is pruned
+  once it is empty, like the directory of any other deleted file.
 
 > **⚠️ The manifest is publicly downloadable in web-root deployments.** The
 > manifest lives *inside* the deploy target, so when that target is a public
