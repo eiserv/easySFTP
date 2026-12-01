@@ -183,6 +183,13 @@ Deletes **everything** inside the remote target directory first, then uploads
 all local files. Use it when you want a guaranteed-fresh deploy and nothing in
 the target directory needs to survive.
 
+That includes what other deployments of the same run put there. Deployments
+run in the order they are listed in the config file, so list a `clean`
+deployment **before** any deployment that uploads into its target or below it
+("clean the base, then add the rest"). Listed after one, it removes that
+deployment's files again while the job summary still counts them as uploaded;
+the run warns about every such pair and names the order that keeps them.
+
 The recursive scan and file deletions run with up to `advanced.concurrency`
 independent SFTP requests. Empty directories are removed deepest-first, with
 siblings at the same depth handled in parallel. `sync` uses the same bounded

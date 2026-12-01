@@ -73,7 +73,7 @@ func Run(ctx context.Context, cfg *config.Config, log Logger) (*Stats, error) {
 	if len(cfg.Algorithms.Insecure) > 0 {
 		log.Warningf("connection.algorithms explicitly enables insecure SSH algorithm(s): %s; use these only when a server cannot negotiate modern algorithms", strings.Join(cfg.Algorithms.Insecure, ", "))
 	}
-	for _, warning := range cfg.SyncTargetWarnings() {
+	for _, warning := range cfg.TargetOverlapWarnings() {
 		log.Warningf("%s", warning)
 	}
 
