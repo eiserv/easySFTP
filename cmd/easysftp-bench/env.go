@@ -5,6 +5,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/eiserv/easySFTP/internal/config"
 )
 
 // The measuring commands are configured through the environment, the way the
@@ -92,6 +94,13 @@ func envRequestAxis(name, fallback string) ([]*int, string, error) {
 		if err != nil {
 			return nil, "", fmt.Errorf(
 				"request_concurrency axis values must be positive integers or the token 'default', got '%s'", field)
+		}
+		// The easySFTP build under test refuses a larger number in its own
+		// config validation (issue #357). Refused here, before the sweep
+		// starts, rather than as a failed cell hours into it.
+		if value > config.MaxRequestConcurrency {
+			return nil, "", fmt.Errorf(
+				"request_concurrency axis values must be at most %d, advanced.request_concurrency's own limit, got '%s'", config.MaxRequestConcurrency, field)
 		}
 		out = append(out, &value)
 	}
