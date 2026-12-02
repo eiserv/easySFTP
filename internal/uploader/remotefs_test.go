@@ -44,7 +44,9 @@ func newMemFS() *memFS {
 
 var _ remoteFS = (*memFS)(nil)
 
-func (m *memFS) log(format string, args ...any) { m.calls = append(m.calls, fmt.Sprintf(format, args...)) }
+func (m *memFS) log(format string, args ...any) {
+	m.calls = append(m.calls, fmt.Sprintf(format, args...))
+}
 
 func notExist(op, p string) error { return &fs.PathError{Op: op, Path: p, Err: os.ErrNotExist} }
 

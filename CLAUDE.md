@@ -53,6 +53,24 @@ Guiding principles for changes here:
   through the real config parser, or if the repository layout map hides a
   binary, internal package or top-level directory (issue #232).
 
+## The module path and `pkg/`
+
+The module is `github.com/eiserv/easySFTP/v3` (issue #243). Releases are tagged
+`v3.x.y`, and Go accepts a v2+ tag only when the module path ends in the
+matching `/vN`; before the rename no release could be imported or installed at
+all. A v4 must rename the module path in the same change, or no v4 tag is
+importable again.
+
+`internal/` stays private. `pkg/` holds what other modules may import, versioned
+with the action: `pkg/gha` (workflow commands, step outputs, job summaries) and
+`pkg/sftptest` (the in-process SSH/SFTP test server with its fault injection).
+Their exported identifiers are public API under semver, so a breaking change
+there is a breaking change of the module. Keep `pkg/` free of `internal/`
+imports, so no internal type leaks into that API. Promote a package only when
+it has no reason to change with the action: `internal/autotune` is deliberately
+left for later (issue #243: if anyone asks), and `internal/uploader` should
+never be, since its `config.Config` is shaped by the action's inputs.
+
 ## Where a setting lives (v3)
 
 v3 replaced the old two-category split with one rule: **every non-secret
@@ -256,53 +274,61 @@ for a workload feature), not merely when it changes what the policy decides.
 
 ## Testing quirks
 
-- `internal/uploader/testserver_test.go` runs an in-process SSH/SFTP server
-  backed by `sftp.InMemHandler()` (from `github.com/pkg/sftp`). Its `Setstat`
-  (chmod) implementation **ignores permission bits entirely**; it only
-  handles size truncation and always returns success, and calling it on a
-  directory path returns `os.ErrInvalid` regardless of what you set. That
-  means:
-  - You cannot assert an actual remote mode changed via `client.Stat(...)`
-    after a chmod in tests.
-  - Use `setstatRecorder` (wraps `FileCmd`, records path+mode of every
-    `Setstat` request with the permissions flag set) to assert *what was
-    requested*.
-  - Use `withFailSetstat()` / `faultySetstat` to simulate a server that
-    rejects chmod, and `recordingLogger` to assert on warnings produced.
-  - Directory chmod against this fake server always errors (see above);
-    that's a fake-server limitation, not a bug in the code under test.
-- Similar fault-injection wrappers exist for rename (`faultyRename`,
-  `withFailRename()`), connection drops (`withDropAfter`,
-  `withDropFirstConnAfter`), request-triggered drops
-  (`withDropOnRequest(method, path)`, which kills the live connection the
-  first time a matching SFTP request arrives; use it to simulate a drop
-  during a non-transfer phase like directory setup, a stale-temp sweep, a
-  delete sweep or remote scan) and
-  request-triggered hangs (`withStallOnRequest`) and refused connections
-  (`withMaxConns(n)`, which closes everything accepted beyond the first n; the
-  connection pool's degradation path uses it). Follow that pattern (wrap
-  the relevant `Handlers` field, add a `serverOption`) for new
-  fault-injection needs instead of building a new fake server. Note that
-  `withDropOnRequest` closes *every* live connection, including any
-  `verifyClient` session opened before the drop fires; open verification
+- The uploader tests run against `pkg/sftptest` (issue #243), an in-process
+  SSH/SFTP server backed by `sftp.InMemHandler()` (from `github.com/pkg/sftp`).
+  It is a public package now, so its exported names are API: add to it
+  freely, but rename or remove only in a major version. Its package doc
+  carries the in-memory filesystem's quirks; the ones that bite most often:
+  - `Setstat` **ignores permission bits and times entirely**; it only handles
+    size truncation and always returns success, and on a directory it
+    returns `os.ErrInvalid` regardless of what you set. You cannot assert a
+    remote mode via `client.Stat(...)` after a chmod: use
+    `sftptest.SetstatRecorder` / `ChtimesRecorder` to assert *what was
+    requested*, `sftptest.WithFailSetstat()` for a server that rejects chmod,
+    and `recordingLogger` (still in `internal/uploader/testserver_test.go`)
+    for the warnings produced. Directory chmod against this fake server
+    always errors; that's a fake-server limitation, not a bug.
+- Fault injection is a `sftptest.Option`: rename (`WithFailRename`),
+  connection drops (`WithDropAfter`, `WithDropFirstConnAfter`),
+  request-triggered drops (`WithDropOnRequest(method, path)`, which kills the
+  live connections the first time a matching SFTP request arrives; use it to
+  simulate a drop during a non-transfer phase like directory setup, a
+  stale-temp sweep, a delete sweep or remote scan), request-triggered hangs
+  (`WithStallOnRequest`, `WithStallOnStat`) and refused connections
+  (`WithMaxConns(n)`, which closes everything accepted beyond the first n; the
+  connection pool's degradation path uses it), among others. For a new fault,
+  add an option to `pkg/sftptest` when it is about SFTP servers in general,
+  or build it on `sftptest.WithHandlers` next to the test when it is about
+  easySFTP (`withFailPublishRename` knows the backup suffix, so it stays in
+  `internal/uploader/testserver_test.go`); never build a new fake server.
+  Options apply in order and the last one sees a request first, so a
+  recorder given after a failing option also sees the failed requests.
+  `WithDropOnRequest` closes *every* live connection, including any
+  `srv.Client(t)` session opened before the drop fires; open verification
   clients after the run, not before.
 - Simulating a **non-OpenSSH server** takes two pieces, because the fake server
   serves `posix-rename@openssh.com` whether or not it announces it:
-  `withFailPosixRename(code)` makes the extension fail with one exact SFTP
-  status (any `sftp.ErrSSHFx*` value; plain `Rename` keeps working, so the
-  remove+rename fallback can succeed), and `unadvertisePosixRename(t)` leaves
-  the extension out of the announced list a client reads. The second mutates a
-  pkg/sftp package-level variable, so it is process-global and restores itself
-  via `t.Cleanup`; no test in this package runs in parallel, which is what
-  makes that safe.
-- `withCoarseStatus(code)` is the other half of a non-OpenSSH server: it
-  answers every "not there" with one generic status code (`SSH_FX_FAILURE`,
-  `SSH_FX_BAD_MESSAGE`) instead of `SSH_FX_NO_SUCH_FILE`, across all four
-  handler roles at once, so a missing path looks the same whether the run
-  listed, stat'd, removed or opened it. It intercepts exactly the errors that
-  satisfy `os.ErrNotExist` and passes real refusals through, which is what
-  makes `remoteAbsent`'s tie-break testable in both directions (issue #152).
-  Give it before `withFailOpen`/`withFailList` when a test needs both.
+  `sftptest.WithFailPosixRename(code)` makes the extension fail with one exact
+  SFTP status (any `sftp.ErrSSHFx*` value; plain `Rename` keeps working, so
+  the remove+rename fallback can succeed), and
+  `sftptest.UnadvertisePosixRename(t)` leaves the extension out of the
+  announced list a client reads. The second mutates a pkg/sftp package-level
+  variable, so it is process-global and restores itself via `t.Cleanup`; no
+  test in this package runs in parallel, which is what makes that safe.
+- `sftptest.WithCoarseStatus(code)` is the other half of a non-OpenSSH server:
+  it answers every "not there" with one generic status code
+  (`SSH_FX_FAILURE`, `SSH_FX_BAD_MESSAGE`) instead of `SSH_FX_NO_SUCH_FILE`,
+  across all four handler roles at once, so a missing path looks the same
+  whether the run listed, stat'd, removed or opened it. It intercepts exactly
+  the errors that satisfy `os.ErrNotExist` and passes real refusals through,
+  which is what makes `remoteAbsent`'s tie-break testable in both directions
+  (issue #152). Give it before `WithFailOpen`/`WithFailList` when a test
+  needs both.
+- A function that takes a `remoteFS` (see below) can be tested without any
+  server: `internal/uploader/remotefs_test.go` has `memFS`, an in-memory
+  `remoteFS` with a call log, where a fault is a field. Prefer it for logic
+  that is about the order and outcome of remote calls; keep `pkg/sftptest`
+  for anything that needs the real client, the wire, or a connection to die.
 - A run may hold more than one connection (`advanced.connections`, issue
   #158; how many is the policy's, issue #209). Only the per-file upload path
   spreads over them, by file index modulo `session.spread`; `session.do` and
@@ -319,6 +345,14 @@ for a workload feature), not merely when it changes what the policy decides.
   error. `createRemoteDirs` confirms the completed leaf before failing and
   turns a failed confirmation connection into a `session.do` retry; keep that
   final-state check.
+- Remote operations take a `remoteFS` (`internal/uploader/remotefs.go`,
+  issue #243), not a `*sftp.Client`: it is the subset of the client the code
+  calls, `sftpFS` adapts pkg/sftp to it, and `connect` is the only place that
+  picks the transport. Its doc states the error contract the callers rely on
+  (absence is `os.ErrNotExist`, a dead connection is what `isConnError`
+  recognizes, posix-rename failures are `*sftp.StatusError`s); a new remote
+  call either fits an existing method or extends the interface and
+  `sftpFS`/`memFS` together.
 - Every remote operation outside the per-file upload path must go through
   `session.do` (see `internal/uploader/session.go`): it redials on
   connection-class errors sharing the `retries` reconnect budget and marks
@@ -327,8 +361,9 @@ for a workload feature), not merely when it changes what the policy decides.
   before the connection died. Multi-round-trip helpers called inside a `do`
   op should call `watch.tick()` (nil-safe) after each completed round-trip
   so a long healthy phase is not mistaken for a stall.
-- Every `FileCmder` wrapper in `testserver_test.go` must implement
-  `PosixRename` (delegate via `posixRenamePassthrough`): pkg/sftp serves
+- Every `FileCmder` wrapper (in `pkg/sftptest` or built on
+  `sftptest.WithHandlers`) must implement `PosixRename` (delegate via
+  `sftptest.PosixRenamePassthrough`): pkg/sftp serves
   posix-rename only when the outermost `FileCmder` implements
   `PosixRenameFileCmder` and otherwise downgrades it to plain `Rename`, which
   fails when the target exists. A wrapper without the method makes every
