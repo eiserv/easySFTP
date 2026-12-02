@@ -38,7 +38,7 @@ func TestReadManifestWarnsWhenOpenFails(t *testing.T) {
 	seedRemoteFile(t, srv, "/www", manifestName, `{"version":3,"files":{}}`)
 	log := &recordingLogger{testLogger: testLogger{t}}
 
-	got, err := readManifest(srv.Client(t), "/www", manifestName, log)
+	got, err := readManifest(sftpFS{srv.Client(t)}, "/www", manifestName, log)
 
 	if err != nil {
 		t.Fatalf("readManifest returned error %v, want nil for a non-connection open failure", err)
@@ -55,7 +55,7 @@ func TestReadManifestKeepsMissingManifestSilent(t *testing.T) {
 	srv := sftptest.Start(t)
 	log := &recordingLogger{testLogger: testLogger{t}}
 
-	got, err := readManifest(srv.Client(t), "/www", manifestName, log)
+	got, err := readManifest(sftpFS{srv.Client(t)}, "/www", manifestName, log)
 
 	if err != nil {
 		t.Fatalf("readManifest returned error %v, want nil for a missing manifest", err)

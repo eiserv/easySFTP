@@ -196,7 +196,7 @@ func TestUnreadableManifestOnCoarseServerStillWarns(t *testing.T) {
 	seedRemoteFile(t, srv, "/www", manifestName, `{"version":3,"files":{}}`)
 
 	log := &recordingLogger{testLogger: testLogger{t}}
-	if _, err := readManifest(srv.Client(t), "/www", manifestName, log); err != nil {
+	if _, err := readManifest(sftpFS{srv.Client(t)}, "/www", manifestName, log); err != nil {
 		t.Fatalf("readManifest: %v", err)
 	}
 	if len(log.warnings) != 1 || !strings.Contains(log.warnings[0], "could not open sync manifest") {

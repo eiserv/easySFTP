@@ -16,8 +16,6 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/pkg/sftp"
-
 	"github.com/eiserv/easySFTP/v3/internal/config"
 	"github.com/eiserv/easySFTP/v3/internal/metrics"
 	"golang.org/x/text/unicode/norm"
@@ -96,7 +94,7 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 	// hung server trips stall-timeout; see issue #107.
 	var old manifest
 	endRead := metrics.Phase("manifest_read")
-	err := sess.do(ctx, watch, func(client *sftp.Client) error {
+	err := sess.do(ctx, watch, func(client remoteFS) error {
 		var err error
 		old, err = readManifest(client, base, cfg.SyncManifestName(), log)
 		return err
@@ -349,7 +347,7 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 	// than the run failing) if the budget runs out; see deleteBudget.
 	stats.DirsDeleted += pruneEmptyDirs(ctx, cfg, sess, watch, base, deletedFull, budget)
 	endWrite := metrics.Phase("manifest_write")
-	err = sess.do(ctx, watch, func(client *sftp.Client) error {
+	err = sess.do(ctx, watch, func(client remoteFS) error {
 		return writeManifest(client, base, cfg.SyncManifestName(), manifest{Version: manifestVersion, Files: local})
 	})
 	endWrite()
@@ -371,7 +369,7 @@ func chmodUnchanged(ctx context.Context, cfg *config.Config, sess *session, watc
 		f := files[i]
 		mode := requestedMode(cfg, f)
 		var refused error
-		err := sess.do(groupCtx, watch, func(client *sftp.Client) error {
+		err := sess.do(groupCtx, watch, func(client remoteFS) error {
 			done := metrics.Op("sftp_chmod")
 			err := client.Chmod(f.remotePath, mode)
 			done(err)
@@ -566,7 +564,7 @@ func clearCollideParents(ctx context.Context, cfg *config.Config, sess *session,
 			return removed, fmt.Errorf("refusing to remove the emptied directory %q: it would take this run past safety.max_deletes; raise the limit in the config file, or run with dry-run to inspect the plan", full)
 		}
 		var rmErr error
-		err = sess.do(ctx, watch, func(client *sftp.Client) error {
+		err = sess.do(ctx, watch, func(client remoteFS) error {
 			done := metrics.Op("sftp_rmdir")
 			rmErr = client.RemoveDirectory(full)
 			done(rmErr)
@@ -591,7 +589,7 @@ func clearCollideParents(ctx context.Context, cfg *config.Config, sess *session,
 		// does not own, or the server refuses. Ask what is left in it before
 		// deciding which failure to report.
 		var leftover []string
-		err = sess.do(ctx, watch, func(client *sftp.Client) error {
+		err = sess.do(ctx, watch, func(client remoteFS) error {
 			entries, lerr := client.ReadDir(full)
 			if lerr != nil && !errors.Is(lerr, os.ErrNotExist) {
 				return lerr
@@ -659,7 +657,7 @@ func writeRecoveryManifest(ctx context.Context, cfg *config.Config, sess *sessio
 	if watch != nil && watch.fired.Load() {
 		watch = nil
 	}
-	err := sess.do(ctx, watch, func(client *sftp.Client) error {
+	err := sess.do(ctx, watch, func(client remoteFS) error {
 		return writeManifest(client, base, cfg.SyncManifestName(), m)
 	})
 	if err != nil {
@@ -682,10 +680,10 @@ func writeRecoveryManifest(ctx context.Context, cfg *config.Config, sess *sessio
 // it must never be compared against the nanosecond values recorded now.
 // MTime 0 never matches the fast path in hashPlanFiles, so upgrading from an
 // older manifest costs one full re-hash and then writes v3 from then on.
-func readManifest(client *sftp.Client, dir, name string, log Logger) (manifest, error) {
+func readManifest(client remoteFS, dir, name string, log Logger) (manifest, error) {
 	empty := manifest{Version: manifestVersion, Files: map[string]manifestEntry{}}
 	manifestPath := path.Join(dir, name)
-	f, err := client.Open(manifestPath)
+	f, err := client.OpenFile(manifestPath, os.O_RDONLY)
 	if err != nil {
 		if isConnError(err) {
 			return empty, err
@@ -777,7 +775,7 @@ func confineManifest(m manifest, dir string, log Logger) manifest {
 }
 
 // writeManifest atomically writes the manifest into dir under name.
-func writeManifest(client *sftp.Client, dir, name string, m manifest) error {
+func writeManifest(client remoteFS, dir, name string, m manifest) error {
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return err

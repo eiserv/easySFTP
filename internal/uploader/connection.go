@@ -217,13 +217,14 @@ func logHostKeyStatus(h hop, log Logger) {
 }
 
 // connect dials the server, optionally through the configured jump host, and
-// opens an SFTP session on top of SSH. The returned cleanup function closes
-// the jump-host transport (it is a no-op for direct connections) and must be
-// called after the SSH client is closed.
+// opens an SFTP session on top of SSH. It is where the transport is chosen:
+// everything above it works on the returned remoteFS (see remotefs.go). The
+// returned cleanup function closes the jump-host transport (it is a no-op for
+// direct connections) and must be called after the SSH client is closed.
 // requests is the resolved advanced.request_concurrency: pkg/sftp fixes it
 // when the client is created, which is why it is a parameter here rather than
 // read off the config (see internal/uploader/tuning.go).
-func connect(cfg *config.Config, requests int, log Logger) (*ssh.Client, *sftp.Client, func(), error) {
+func connect(cfg *config.Config, requests int, log Logger) (*ssh.Client, remoteFS, func(), error) {
 	noop := func() {}
 	target := targetHop(cfg)
 	targetConfig, err := target.clientConfig(cfg.Timeout, log)
@@ -262,7 +263,7 @@ func connect(cfg *config.Config, requests int, log Logger) (*ssh.Client, *sftp.C
 		cleanup()
 		return nil, nil, noop, fmt.Errorf("opening SFTP session: %w", err)
 	}
-	return sshClient, sftpClient, cleanup, nil
+	return sshClient, sftpFS{sftpClient}, cleanup, nil
 }
 
 // dialSSH opens one SSH connection: TCP dial plus handshake, the same pair

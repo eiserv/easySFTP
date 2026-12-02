@@ -16,9 +16,9 @@ import (
 )
 
 // testServer is an in-process SSH server exposing an in-memory SFTP root, cut
-// down from pkg/sftptest to what this package needs: no
-// fault injection, but an optional exec channel, because the host-load probe
-// falls back to running "uptime".
+// down from pkg/sftptest to what this package needs: no fault injection, but
+// an optional exec channel, because the host-load probe falls back to running
+// "uptime".
 type testServer struct {
 	Addr       string
 	Host       string

@@ -7,8 +7,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pkg/sftp"
-
 	"github.com/eiserv/easySFTP/v3/internal/autocache"
 	"github.com/eiserv/easySFTP/v3/internal/autotune"
 	"github.com/eiserv/easySFTP/v3/internal/config"
@@ -509,7 +507,7 @@ const (
 // or LAN server on Windows does). Both are handed on as "unmeasured", and the
 // policy then reads the handshake as a number of round-trips instead, which is
 // consistent with whichever of the two happened.
-func probeLink(client *sftp.Client, handshake time.Duration) autotune.Link {
+func probeLink(client remoteFS, handshake time.Duration) autotune.Link {
 	samples := make([]time.Duration, 0, linkProbeMaxSamples)
 	batch := time.Now()
 	for len(samples) < linkProbeMaxSamples {

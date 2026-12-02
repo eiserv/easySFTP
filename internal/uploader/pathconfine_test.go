@@ -166,7 +166,7 @@ func TestReadManifestRefusesOversizeManifest(t *testing.T) {
 	seedRemoteFile(t, srv, "/www", manifestName, b.String())
 
 	log := &recordingLogger{testLogger: testLogger{t}}
-	got, err := readManifest(srv.Client(t), "/www", manifestName, log)
+	got, err := readManifest(sftpFS{srv.Client(t)}, "/www", manifestName, log)
 	if err != nil {
 		t.Fatalf("readManifest returned error %v, want nil", err)
 	}

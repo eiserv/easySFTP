@@ -12,8 +12,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/pkg/sftp"
-
 	"github.com/eiserv/easySFTP/v3/internal/config"
 	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
@@ -30,7 +28,7 @@ func createRemoteDirs(ctx context.Context, sess *session, dirs []string, dirMode
 	leaves := leafDirs(dirs)
 	err := runBounded(ctx, sess.workers(len(leaves)), len(leaves), func(groupCtx context.Context, i int) error {
 		dir := leaves[i]
-		return sess.do(groupCtx, watch, func(client *sftp.Client) error {
+		return sess.do(groupCtx, watch, func(client remoteFS) error {
 			done := metrics.Op("sftp_mkdirall")
 			err := client.MkdirAll(dir)
 			done(err)
@@ -69,7 +67,7 @@ func createRemoteDirs(ctx context.Context, sess *session, dirs []string, dirMode
 		var warned atomic.Bool
 		_ = runBounded(ctx, sess.workers(len(dirs)), len(dirs), func(groupCtx context.Context, i int) error {
 			dir := dirs[i]
-			err := sess.do(groupCtx, watch, func(client *sftp.Client) error {
+			err := sess.do(groupCtx, watch, func(client remoteFS) error {
 				done := metrics.Op("sftp_chmod_dir")
 				err := client.Chmod(dir, dirMode.Perm())
 				done(err)
@@ -112,7 +110,7 @@ func leafDirs(dirs []string) []string {
 // is consulted only after MkdirAll fails, to turn a low-level error into a
 // clear message naming the offending path. Connection errors are returned so
 // sess.do can retry the idempotent leaf operation.
-func nonDirConflict(client *sftp.Client, dir string, watch *stallWatchdog) (string, error) {
+func nonDirConflict(client remoteFS, dir string, watch *stallWatchdog) (string, error) {
 	for _, d := range append(parentDirs(dir), dir) {
 		info, err := client.Stat(d)
 		watch.tick()
@@ -149,7 +147,7 @@ func nonDirConflict(client *sftp.Client, dir string, watch *stallWatchdog) (stri
 // coarse, and the caller's original error is the one worth reporting.
 // Everything else counts as absent, which is the safe direction for both
 // callers, since a listing that finds nothing deletes nothing.
-func remoteAbsent(client *sftp.Client, p string, watch *stallWatchdog) (bool, error) {
+func remoteAbsent(client remoteFS, p string, watch *stallWatchdog) (bool, error) {
 	_, err := client.Lstat(p)
 	watch.tick()
 	switch {
@@ -303,7 +301,7 @@ func listRemoteContents(ctx context.Context, sess *session, root string, watch *
 		entries := make([][]fs.FileInfo, len(level))
 		err := runBounded(ctx, sess.workers(len(level)), len(level), func(groupCtx context.Context, i int) error {
 			dir := level[i]
-			err := sess.do(groupCtx, watch, func(client *sftp.Client) error {
+			err := sess.do(groupCtx, watch, func(client remoteFS) error {
 				done := metrics.Op("sftp_readdir")
 				listed, err := client.ReadDir(dir)
 				done(err)
