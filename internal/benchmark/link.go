@@ -1,6 +1,6 @@
 package benchmark
 
-import "github.com/eiserv/easySFTP/internal/benchmark/schema"
+import "github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 
 // linkNote is stored with every link object. It says the one thing a reader has
 // to know before comparing two results, in the file itself rather than only in

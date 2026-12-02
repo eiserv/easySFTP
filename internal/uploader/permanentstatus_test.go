@@ -7,7 +7,7 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // countRetryWarnings counts the per-file retry warnings a run logged, i.e. how

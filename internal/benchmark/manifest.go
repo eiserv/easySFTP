@@ -24,7 +24,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // Manifest is what a measuring script knows and the aggregation cannot derive:

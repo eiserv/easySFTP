@@ -9,10 +9,10 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/autocache"
-	"github.com/eiserv/easySFTP/internal/autotune"
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/autocache"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // tuning is the run's side of internal/autotune: it holds what the policy was

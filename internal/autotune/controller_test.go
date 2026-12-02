@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
 )
 
 // start is the configuration a byte-heavy deployment begins at: one

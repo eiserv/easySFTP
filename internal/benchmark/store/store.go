@@ -33,9 +33,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/eiserv/easySFTP/internal/benchmark"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // KindReindex rebuilds index.json, trend.csv and latest.* from what is already

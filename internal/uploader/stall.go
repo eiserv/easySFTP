@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // stallWatchdog fails a run fast when its active transfers stop making

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // TestSyncCustomManifestName runs a sync round-trip with a non-default

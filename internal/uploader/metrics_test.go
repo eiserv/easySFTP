@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // metricsReport is the shape cmd/easysftp-bench reads back. It is redeclared

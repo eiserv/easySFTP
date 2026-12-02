@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/report"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/report"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // Write turns one measured run into the three documents it stores, choosing the

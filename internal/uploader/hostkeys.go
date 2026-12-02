@@ -12,7 +12,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eiserv/easySFTP/internal/knownhostsdata"
+	"github.com/eiserv/easySFTP/v3/internal/knownhostsdata"
 )
 
 // parseHostKeyFingerprint extracts the SHA256 fingerprint from one host-key

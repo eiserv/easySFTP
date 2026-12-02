@@ -11,7 +11,7 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // TestAtomicReplaceLeavesNoTempFile verifies a successful upload swaps the file

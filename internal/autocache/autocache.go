@@ -76,7 +76,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
 )
 
 const (

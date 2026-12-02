@@ -1,4 +1,4 @@
-module github.com/eiserv/easySFTP
+module github.com/eiserv/easySFTP/v3
 
 go 1.26.7
 

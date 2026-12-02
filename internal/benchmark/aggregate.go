@@ -3,8 +3,8 @@ package benchmark
 import (
 	"sort"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // The helpers here are the pieces both aggregations share, and each one mirrors

@@ -10,8 +10,8 @@ import (
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // keepaliveInterval is how often sendKeepalives pings the connection. It is

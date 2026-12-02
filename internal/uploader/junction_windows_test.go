@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // trimFinalPath keeps a local volume path's drive letter and turns a UNC

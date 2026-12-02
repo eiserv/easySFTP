@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autotune"
-	"github.com/eiserv/easySFTP/internal/benchmark/scenario"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/scenario"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // This file is the other half of the acceptance test in regret_test.go, and it

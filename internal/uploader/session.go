@@ -13,9 +13,9 @@ import (
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/eiserv/easySFTP/internal/autotune"
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // conn is one live SSH/SFTP client pair. Every field is guarded by

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 func TestRunBoundedEnforcesWorkerLimit(t *testing.T) {

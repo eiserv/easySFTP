@@ -3,7 +3,7 @@ package stats_test
 import (
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 func TestMedianTakesTheLowerMiddle(t *testing.T) {

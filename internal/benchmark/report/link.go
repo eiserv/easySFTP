@@ -3,7 +3,7 @@ package report
 import (
 	"strings"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // linkSection is link_markdown from scripts/benchmark-link.sh: the section that

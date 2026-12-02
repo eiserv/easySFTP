@@ -11,8 +11,8 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // guardOnce keeps the interrupt handler to one installation per process, the

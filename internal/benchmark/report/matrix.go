@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // Matrix is what the sweep's summary needs beyond the measurement: the display

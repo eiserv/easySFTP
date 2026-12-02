@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
 )
 
 // now is the fixed clock every test here reads. Nothing in this package calls

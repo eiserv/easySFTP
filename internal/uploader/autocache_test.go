@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autocache"
-	"github.com/eiserv/easySFTP/internal/autotune"
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/autocache"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // readCache loads the cache file a run left behind and fails the test if there

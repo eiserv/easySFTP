@@ -14,10 +14,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/gha"
-	"github.com/eiserv/easySFTP/internal/metrics"
-	"github.com/eiserv/easySFTP/internal/uploader"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/gha"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/uploader"
 )
 
 type ghaLogger struct{}

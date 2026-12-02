@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/store"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/store"
 )
 
 // The self-check of the result store, and since issue #190 step 6 the only one:

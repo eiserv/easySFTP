@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/report"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/report"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // The committed results under benchmarks/ are the goldens this renderer is

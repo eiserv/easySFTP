@@ -8,7 +8,7 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // shrinkStaleTempMaxAge makes every existing temp file immediately eligible

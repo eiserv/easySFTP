@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/link"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/link"
 )
 
 // The grammar is validated before a single byte is measured, which is the whole

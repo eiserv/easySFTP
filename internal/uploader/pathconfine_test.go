@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // TestSafeJoinConfinesRemoteSuppliedPaths pins the helper every remote-derived

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // TestSyncReplacesAFileWithADirectory pins the file-to-directory type change:

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 	"gopkg.in/yaml.v3"
 )
 

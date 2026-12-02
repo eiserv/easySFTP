@@ -11,7 +11,7 @@ import (
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/eiserv/easySFTP/internal/knownhostsdata"
+	"github.com/eiserv/easySFTP/v3/internal/knownhostsdata"
 )
 
 // conn is one SSH connection with its SFTP session on top. The SSH client is

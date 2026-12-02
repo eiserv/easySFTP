@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autocache"
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/autocache"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // autoCache is the run's side of internal/autocache: it reads the file once

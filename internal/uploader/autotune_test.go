@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autotune"
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // autoConfig is baseConfig with every transport setting left to easySFTP, the

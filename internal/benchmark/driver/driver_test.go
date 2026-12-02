@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/driver"
-	"github.com/eiserv/easySFTP/internal/benchmark/runner"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/driver"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/runner"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/config"
 )
 
 // These tests are the harness's own self-check, and since issue #190 step 6 the
