@@ -72,12 +72,14 @@
 package sftptest
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -237,12 +239,15 @@ func Start(t testing.TB, opts ...Option) *Server {
 // inspecting or seeding the server's filesystem. It is closed when the test
 // ends. A request-triggered drop (WithDropOnRequest) closes every live
 // connection, this one included, so open it after the run under test.
+//
+// The session verifies the host key like any client should: it accepts the
+// server's own keys (HostPubKey and ExtraHostKeys) and nothing else.
 func (s *Server) Client(t testing.TB) *sftp.Client {
 	t.Helper()
 	sshClient, err := ssh.Dial("tcp", s.Addr, &ssh.ClientConfig{
 		User:            User,
 		Auth:            []ssh.AuthMethod{ssh.Password(Password)},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: s.hostKeyCallback,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -254,6 +259,18 @@ func (s *Server) Client(t testing.TB) *sftp.Client {
 	}
 	t.Cleanup(func() { client.Close() })
 	return client
+}
+
+// hostKeyCallback accepts exactly the host keys this server presents. Which
+// one a handshake shows depends on the algorithms both sides prefer, so every
+// key the server holds is accepted, not just HostPubKey.
+func (s *Server) hostKeyCallback(_ string, _ net.Addr, key ssh.PublicKey) error {
+	for _, k := range append([]ssh.PublicKey{s.HostPubKey}, s.ExtraHostKeys...) {
+		if bytes.Equal(k.Marshal(), key.Marshal()) {
+			return nil
+		}
+	}
+	return fmt.Errorf("sftptest: host key %s is not one of this server's keys", ssh.FingerprintSHA256(key))
 }
 
 // Accepted reports how many TCP connections the server has accepted so far,

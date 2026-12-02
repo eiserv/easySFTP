@@ -310,3 +310,15 @@ func (r countingReader) Fileread(req *sftp.Request) (io.ReaderAt, error) {
 	r.n.Add(1)
 	return r.inner.Fileread(req)
 }
+
+// Client pins the server's own keys, all of them: a server with an extra
+// ECDSA key (which Go's client prefers over Ed25519) is still accepted.
+func TestClientVerifiesTheServersOwnKeys(t *testing.T) {
+	srv := sftptest.Start(t, sftptest.WithExtraECDSAHostKey())
+	if len(srv.ExtraHostKeys) != 1 {
+		t.Fatalf("ExtraHostKeys = %d keys, want 1", len(srv.ExtraHostKeys))
+	}
+	if _, err := srv.Client(t).Getwd(); err != nil {
+		t.Fatal(err)
+	}
+}
