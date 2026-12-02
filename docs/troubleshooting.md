@@ -28,6 +28,11 @@ verified prebuilt binary; every other ref (`@main`, other commit SHAs, local
 avoids silently running the last published binary for newer source code. There
 is no `build-mode` input in v3; setting it fails with a migration hint.
 
+The source build keeps no Go module cache between runs, so every run pays the
+full build. It also leaves easySFTP's Go version on `PATH` (and in `GOROOT`)
+for the rest of the job: if a later step needs your own Go version, set it up
+again after the deploy step, or pin a release tag to skip the build.
+
 ### `SHA-256 mismatch` or `checksums.txt has no SHA-256 entry`
 
 The release is incomplete or an asset does not match its published checksum.
