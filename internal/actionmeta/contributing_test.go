@@ -28,7 +28,7 @@ import (
 // action.yml honest: every EASYSFTP_* variable the guide names has to be a
 // live input (a removed one does not misbehave, it fails the run before
 // anything happens), the run example has to load through the real config
-// parser, and the layout map has to name every binary, internal package
+// parser, and the layout map has to name every binary, package
 // and top-level directory that exists, and nothing that does not.
 
 // readAction parses action.yml with the same struct TestActionMetadata
@@ -302,14 +302,19 @@ func TestContributingRepositoryLayout(t *testing.T) {
 	}
 
 	// And the map may not hide parts of the repository again: every
-	// binary, internal package and top-level directory must be in it
-	// (issue #232).
+	// binary, internal and public package and top-level directory must be
+	// in it (issue #232).
 	want := []string{"action.yml", "schema/", "benchmarks/", "scripts/", "site/", "docs/"}
 	for _, dir := range dirsUnder(t, filepath.Join(root, "cmd")) {
 		want = append(want, "cmd/"+dir+"/")
 	}
 	for _, dir := range dirsUnder(t, filepath.Join(root, "internal")) {
 		want = append(want, "internal/"+dir+"/")
+	}
+	// The packages other modules may import are the ones a newcomer most
+	// needs to find (issue #243).
+	for _, dir := range dirsUnder(t, filepath.Join(root, "pkg")) {
+		want = append(want, "pkg/"+dir+"/")
 	}
 	for _, path := range want {
 		if !listed[path] {

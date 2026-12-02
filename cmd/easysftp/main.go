@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
-	"github.com/eiserv/easySFTP/v3/internal/gha"
 	"github.com/eiserv/easySFTP/v3/internal/metrics"
 	"github.com/eiserv/easySFTP/v3/internal/uploader"
+	"github.com/eiserv/easySFTP/v3/pkg/gha"
 )
 
 type ghaLogger struct{}
