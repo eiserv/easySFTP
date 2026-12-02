@@ -163,6 +163,15 @@ range stays inside the 15% budget, so the number is not balanced on a knife
 edge. Carry the caveat with it: one host, one 13 ms path, `shaping.available`
 false in every stored result.
 
+`uploadsInFlightPerConnection` is the prior's other half: `W` charges a small
+file both `4*RTT/chains` of round-trips and its bytes at the prior, so the two
+constants are one fit and moving either means re-deriving the other. #230
+moved only the prior, which left the model pricing a 4 KiB file about a third
+above what the sweeps measure; the v3.8.7 sweep then recorded `deep` (400 small
+files) over budget at 5 connections, and the chain count was refitted from 4 to
+7 against the four post-pipelining sweeps. Its comment carries the fit and the
+replay table.
+
 The acceptance test issue #209 asks for is in two files, because the policy can
 be scored two ways and both are worth having.
 
