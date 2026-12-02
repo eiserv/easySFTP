@@ -362,8 +362,17 @@ for a workload feature), not merely when it changes what the policy decides.
   their full commit SHA, and the self-test's SFTP container by `@sha256:`
   digest with the readable tag as a trailing comment. Dependabot does not
   update inline `docker run` digests, so that one is bumped by hand
-  (`docker buildx imagetools inspect atmoz/sftp:alpine`). Keep new external
+  (`docker buildx imagetools inspect atmoz/sftp:alpine`). The analysis
+  layer's PyPI packages are pinned the same way: `benchmarks/analysis/
+  requirements.txt` is generated from `requirements.in` with every transitive
+  package hashed (its header has the `uv pip compile` command), and every
+  `pip install` of it passes `--require-hashes`. Keep new external
   dependencies pinned the same way.
+- A job that runs third-party code (a PyPI package, a pull request's build)
+  holds `contents: read`. The one write a workflow needs goes in a separate
+  job that runs nothing but `gh` or `git` (#283 for the benchmark,
+  #354 for `benchmark-analysis.yml`'s release upload);
+  `internal/benchmark/workflow_posture_test.go` pins both.
 - Nothing may hang off `on: release`. release-please creates the release with
   the `GITHUB_TOKEN`, and events raised by that token never start a workflow
   run, so such a job silently never runs (v3.3.0 shipped without its benchmark

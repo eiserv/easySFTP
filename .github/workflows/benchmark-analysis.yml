@@ -53,18 +53,26 @@ permissions:
   contents: read
 
 jobs:
+  # Drawing runs third-party code from PyPI (matplotlib and everything it
+  # pulls in), so it holds a read-only token. A contents: write token can
+  # replace release assets and force-move the rolling v3 tags (see
+  # rolling-tags in release-binaries.yml), and any code running in a job can
+  # read the job's token out of the runner process. The one write this
+  # workflow needs, attaching the zip to the release, is the publish job
+  # below, which runs no third-party code at all (issue #354, the same split
+  # #283 made for the benchmark).
   analysis:
     name: Draw the stored results
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      # Only the release path writes, and only as a release asset.
-      contents: write
+      contents: read
+    outputs:
+      drawn: ${{ steps.draw.outputs.drawn }}
     steps:
       # main, not the ref this was started from: the results were committed to
       # main by the measuring runs this job follows, and there is nothing to
-      # draw anywhere else. Nothing here pushes; the release asset upload uses
-      # the job token through "gh", not the checkout's (issue #283).
+      # draw anywhere else. Nothing here pushes (issue #283).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
@@ -76,8 +84,10 @@ jobs:
           cache: pip
           cache-dependency-path: benchmarks/analysis/requirements.txt
 
+      # Every package pinned and hashed, transitive ones included; pip refuses
+      # a file whose hash is not in the list (issue #354).
       - name: Install the analysis dependencies
-        run: pip install -r benchmarks/analysis/requirements.txt
+        run: pip install --require-hashes -r benchmarks/analysis/requirements.txt
 
       - name: Choose what to draw
         id: inputs
@@ -135,6 +145,7 @@ jobs:
           echo "drawing: ${paths:-the newest stored result of each kind}"
 
       - name: Draw everything the stored results support
+        id: draw
         env:
           PATHS: ${{ steps.inputs.outputs.paths }}
         run: |
@@ -146,6 +157,9 @@ jobs:
           # result of each kind.
           # shellcheck disable=SC2086
           python benchmarks/analysis/plot.py report $PATHS --out "$RUNNER_TEMP/analysis"
+          # Read by the publish job: the figures exist, whatever the
+          # self-checks below say about them.
+          echo "drawn=true" >> "$GITHUB_OUTPUT"
 
       - name: Summarise what was drawn
         if: always()
@@ -186,23 +200,50 @@ jobs:
           path: ${{ runner.temp }}/analysis
           if-no-files-found: warn
 
-      - name: Attach the figures to the release
-        if: inputs.release-version != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.release-version }}
-        run: |
-          set -euo pipefail
-          # One asset and not a dozen: the release page already carries the
-          # benchmark JSON, Markdown and CSV, and a wall of PNG rows next to
-          # them helps nobody.
-          ( cd "$RUNNER_TEMP/analysis" && zip -q -r "$RUNNER_TEMP/benchmark-analysis-$VERSION.zip" . )
-          gh release upload "$VERSION" "$RUNNER_TEMP/benchmark-analysis-$VERSION.zip" \
-            --clobber --repo "$GITHUB_REPOSITORY"
-
       # The self-checks load every result committed under benchmarks/, so this
       # is where a stored document the analysis layer cannot read surfaces: on
       # the day it was stored, not on the day someone needs the picture.
       - name: Run the analysis self-checks
         if: always()
         run: python -m unittest discover -s benchmarks/analysis
+
+  # The only job here that writes, and the only thing it runs is gh, which is
+  # on the runner image: no checkout, no Python, no package from anywhere. It
+  # attaches the figures whenever they were drawn, even if the self-checks
+  # failed afterwards, which is what the single job did before the split.
+  publish:
+    name: Attach the figures to the release
+    needs: analysis
+    if: >-
+      always() &&
+      inputs.release-version != '' &&
+      needs.analysis.outputs.drawn == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: benchmark-analysis-${{ github.run_id }}
+          path: ${{ runner.temp }}/analysis
+
+      - name: Attach the figures to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.release-version }}
+        run: |
+          set -euo pipefail
+          case "$VERSION" in
+          v[0-9]*.[0-9]*.[0-9]*) ;;
+          *)
+            echo "::error::release-version must look like v3.3.0, got '$VERSION'"
+            exit 1
+            ;;
+          esac
+          # One asset and not a dozen: the release page already carries the
+          # benchmark JSON, Markdown and CSV, and a wall of PNG rows next to
+          # them helps nobody.
+          ( cd "$RUNNER_TEMP/analysis" && zip -q -r "$RUNNER_TEMP/benchmark-analysis-$VERSION.zip" . )
+          gh release upload "$VERSION" "$RUNNER_TEMP/benchmark-analysis-$VERSION.zip" \
+            --clobber --repo "$GITHUB_REPOSITORY"

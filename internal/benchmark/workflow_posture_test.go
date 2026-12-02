@@ -23,6 +23,7 @@ type workflowYAML struct {
 		Permissions map[string]string `yaml:"permissions"`
 		Steps       []struct {
 			Uses string         `yaml:"uses"`
+			Run  string         `yaml:"run"`
 			With map[string]any `yaml:"with"`
 		} `yaml:"steps"`
 	} `yaml:"jobs"`
@@ -196,6 +197,68 @@ func TestStoreJobsCheckOutBeforeDownloading(t *testing.T) {
 		}
 		if checkoutIdx > downloadIdx {
 			t.Errorf("%s: the store job downloads the results artifact (step %d) before its first checkout (step %d); the pinned checkout removes non-repository contents of a .git-less workspace, so the downloaded results are deleted before the store step can read them (review of #300)", tc.file, downloadIdx, checkoutIdx)
+		}
+	}
+}
+
+// TestAnalysisRunsNoPackagesNextToAWriteToken pins issue #354, the analysis
+// workflow's half of #283: drawing installs matplotlib and everything it pulls
+// in from PyPI, and code running in a job can read that job's token, so the
+// drawing job holds contents: read. The job that does hold contents: write may
+// only download the drawn figures and run shell (gh, zip): no checkout, no
+// interpreter set-up, no pip, no python. And wherever the analysis
+// dependencies are installed, pip must check them against the hashes in
+// requirements.txt.
+func TestAnalysisRunsNoPackagesNextToAWriteToken(t *testing.T) {
+	const file = "benchmark-analysis.yml"
+	wf := loadWorkflow(t, file)
+	draw, ok := wf.Jobs["analysis"]
+	if !ok {
+		t.Fatalf("%s has no analysis job", file)
+	}
+	if got := draw.Permissions["contents"]; got != "read" {
+		t.Errorf("%s: the analysis job installs PyPI packages and holds contents: %q; it must hold contents: read (issue #354)", file, got)
+	}
+	writers := 0
+	for name, job := range wf.Jobs {
+		if job.Permissions["contents"] != "write" {
+			continue
+		}
+		writers++
+		for i, step := range job.Steps {
+			if step.Uses != "" && !strings.HasPrefix(step.Uses, "actions/download-artifact@") {
+				t.Errorf("%s: the %s job holds contents: write and uses %s (step %d); it may only download the drawn figures (issue #354)", file, name, step.Uses, i)
+			}
+			// "pip install" and "-m pip", not a bare "pip": every run block
+			// starts with "set -euo pipefail".
+			for _, banned := range []string{"pip install", "pip3", "-m pip", "python"} {
+				if strings.Contains(step.Run, banned) {
+					t.Errorf("%s: the %s job holds contents: write and runs %q (step %d); third-party code belongs in the read-only analysis job (issue #354)", file, name, banned, i)
+				}
+			}
+		}
+	}
+	if writers == 0 {
+		t.Errorf("%s: no job holds contents: write, so nothing attaches the figures to a release any more; the test no longer guards anything", file)
+	}
+
+	for _, wfFile := range []string{"benchmark-analysis.yml", "ci.yml"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", wfFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		installs := 0
+		for _, line := range strings.Split(string(data), "\n") {
+			if !strings.Contains(line, "pip install") {
+				continue
+			}
+			installs++
+			if !strings.Contains(line, "--require-hashes") {
+				t.Errorf("%s: %q installs without --require-hashes (issue #354)", wfFile, strings.TrimSpace(line))
+			}
+		}
+		if installs == 0 {
+			t.Errorf("%s installs no analysis dependencies any more; the test no longer guards anything", wfFile)
 		}
 	}
 }
