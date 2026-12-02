@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // A case-only rename (Readme.md -> README.md) on a case-insensitive server
@@ -13,7 +15,7 @@ import (
 // run finishes green with the file gone. The old spelling must go before
 // the upload, like every other collision (issue #313).
 func TestSyncCaseOnlyRenameSurvivesOnCaseInsensitiveServer(t *testing.T) {
-	srv := startTestServer(t, withCaseInsensitive())
+	srv := sftptest.Start(t, sftptest.WithCaseInsensitive())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"Readme.md": "hello"})
 
@@ -62,7 +64,7 @@ func TestSyncCaseOnlyRenameSurvivesOnCaseInsensitiveServer(t *testing.T) {
 // The re-cased directory must not be taken out by the post-delete prune, and
 // the file must survive under the new spelling.
 func TestSyncCaseOnlyDirectoryRenameSurvivesOnCaseInsensitiveServer(t *testing.T) {
-	srv := startTestServer(t, withCaseInsensitive())
+	srv := sftptest.Start(t, sftptest.WithCaseInsensitive())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"Assets/logo.png": "logo"})
 
@@ -107,7 +109,7 @@ func TestSyncCaseOnlyDirectoryRenameSurvivesOnCaseInsensitiveServer(t *testing.T
 // with no case-relative planned file must still go, even on a
 // case-insensitive server.
 func TestSyncStillDeletesGenuinelyRemovedFilesOnCaseInsensitiveServer(t *testing.T) {
-	srv := startTestServer(t, withCaseInsensitive())
+	srv := sftptest.Start(t, sftptest.WithCaseInsensitive())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a", "b.txt": "b"})
 
@@ -138,7 +140,7 @@ func TestSyncStillDeletesGenuinelyRemovedFilesOnCaseInsensitiveServer(t *testing
 // and the pre-upload removal must still clean it up; nothing must be left
 // behind under the old name.
 func TestSyncCaseOnlyRenameOnCaseSensitiveServerRemovesOldSpelling(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"Readme.md": "hello"})
 
@@ -177,7 +179,7 @@ func TestSyncCaseOnlyDirectoryRenameOnCaseSensitiveServerPrunesOldSpelling(t *te
 		{"real rename", "images"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := startTestServer(t)
+			srv := sftptest.Start(t)
 			local := t.TempDir()
 			writeTree(t, local, map[string]string{"Assets/logo.png": "logo", "index.html": "x"})
 			if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {

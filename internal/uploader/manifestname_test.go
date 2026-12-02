@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // TestSyncCustomManifestName runs a sync round-trip with a non-default
@@ -15,7 +16,7 @@ import (
 // the default name must not appear, and a local file that happens to share
 // the custom name must not be uploaded over it.
 func TestSyncCustomManifestName(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
 		"index.html":         "one",

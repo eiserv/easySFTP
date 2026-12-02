@@ -3,11 +3,11 @@ package uploader
 import (
 	"context"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // The timeout input must bound the whole of the initial connection, not just
@@ -19,11 +19,11 @@ import (
 func TestConnectTimeoutBoundsTheInitialHandshake(t *testing.T) {
 	// Hangs from the very first accept: the server takes the TCP connection
 	// and never answers the version exchange.
-	srv := startTestServer(t, withHangHandshakeFrom(1))
+	srv := sftptest.Start(t, sftptest.WithHangHandshakeFrom(1))
 	cfg := baseConfig(srv)
 	cfg.Timeout = 1 * time.Second
 	cfg.Uploads = []config.UploadPair{{Local: t.TempDir(), Remote: "/www"}}
-	defer srv.closeLiveConns() // release any accepted socket the run leaves
+	defer srv.CloseConns() // release any accepted socket the run leaves
 
 	start := time.Now()
 	_, err := Run(context.Background(), cfg, testLogger{t})
@@ -38,7 +38,7 @@ func TestConnectTimeoutBoundsTheInitialHandshake(t *testing.T) {
 	if elapsed > 5*time.Second {
 		t.Fatalf("run took %s; the 1s connect timeout should have failed it fast", elapsed)
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got < 1 {
+	if got := srv.Accepted(); got < 1 {
 		t.Errorf("the server accepted %d connections; the run never dialed it", got)
 	}
 }
@@ -47,19 +47,19 @@ func TestConnectTimeoutBoundsTheInitialHandshake(t *testing.T) {
 // the retries budget exactly as a refused connection does, instead of being
 // classified permanent (issue #277).
 func TestConnectTimeoutIsRetryable(t *testing.T) {
-	srv := startTestServer(t, withHangHandshakeFrom(1))
+	srv := sftptest.Start(t, sftptest.WithHangHandshakeFrom(1))
 	cfg := baseConfig(srv)
 	cfg.Timeout = 1 * time.Second
 	cfg.Retries = 1
 	cfg.Uploads = []config.UploadPair{{Local: t.TempDir(), Remote: "/www"}}
-	defer srv.closeLiveConns()
+	defer srv.CloseConns()
 
 	log := &recordingLogger{testLogger: testLogger{t}}
 	_, err := Run(context.Background(), cfg, log)
 	if err == nil {
 		t.Fatal("expected the run to fail once the retry budget is spent")
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != 2 {
+	if got := srv.Accepted(); got != 2 {
 		t.Errorf("expected 2 connection attempts (1 + 1 retry), got %d", got)
 	}
 	retries := 0
@@ -81,13 +81,13 @@ func TestConnectTimeoutIsRetryable(t *testing.T) {
 // connection like any other refusal the server answers with.
 func TestConnectTimeoutBoundsAPooledDial(t *testing.T) {
 	// The first connection is served; every later one hangs.
-	srv := startTestServer(t, withHangHandshakeAfter(1))
+	srv := sftptest.Start(t, sftptest.WithHangHandshakeAfter(1))
 	cfg := baseConfig(srv)
 	cfg.Connections = 2
 	cfg.Concurrency = 2
 	cfg.Timeout = 1 * time.Second
 	cfg.Uploads = []config.UploadPair{{Local: t.TempDir(), Remote: "/www"}}
-	defer srv.closeLiveConns()
+	defer srv.CloseConns()
 
 	sess, err := newSession(context.Background(), cfg, newTuning(cfg), testLogger{t})
 	if err != nil {
@@ -109,7 +109,7 @@ func TestConnectTimeoutBoundsAPooledDial(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("a pooled dial hung past the timeout; acquire(1) never returned")
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got < 2 {
+	if got := srv.Accepted(); got < 2 {
 		t.Errorf("the server accepted %d connections; the pooled dial never reached it", got)
 	}
 }
@@ -119,12 +119,12 @@ func TestConnectTimeoutBoundsAPooledDial(t *testing.T) {
 // server pinned the run at the reconnect step (issue #277).
 func TestConnectTimeoutBoundsARedial(t *testing.T) {
 	// The first connection is served; every later one hangs.
-	srv := startTestServer(t, withHangHandshakeAfter(1))
+	srv := sftptest.Start(t, sftptest.WithHangHandshakeAfter(1))
 	cfg := baseConfig(srv)
 	cfg.Timeout = 1 * time.Second
 	cfg.Retries = 1
 	cfg.Uploads = []config.UploadPair{{Local: t.TempDir(), Remote: "/www"}}
-	defer srv.closeLiveConns()
+	defer srv.CloseConns()
 
 	sess, err := newSession(context.Background(), cfg, newTuning(cfg), testLogger{t})
 	if err != nil {
@@ -155,14 +155,14 @@ func TestConnectTimeoutBoundsARedial(t *testing.T) {
 // timeout instead of hanging the handshake over the tunnel (issue #277).
 func TestConnectTimeoutBoundsTheJumpHostTunnel(t *testing.T) {
 	// The jump host is healthy; the target behind it never handshakes.
-	target := startTestServer(t, withHangHandshakeFrom(1))
+	target := sftptest.Start(t, sftptest.WithHangHandshakeFrom(1))
 	jump := startTestJumpServer(t)
 	cfg := baseConfig(target)
 	cfg.HostKeyFingerprints = []string{target.HostKeySHA256}
 	cfg.Proxy = proxyFor(jump)
 	cfg.Timeout = 1 * time.Second
 	cfg.Uploads = []config.UploadPair{{Local: t.TempDir(), Remote: "/www"}}
-	defer target.closeLiveConns()
+	defer target.CloseConns()
 
 	start := time.Now()
 	_, err := Run(context.Background(), cfg, testLogger{t})
@@ -185,7 +185,7 @@ func TestConnectTimeoutBoundsTheJumpHostTunnel(t *testing.T) {
 // transfer was active yet (issue #277).
 func TestSkipUnchangedStatIsWatchedByTheStallWatchdog(t *testing.T) {
 	// Stat on the upload's file never returns; everything else is healthy.
-	srv := startTestServer(t, withStallOnStat("/www/same.txt"))
+	srv := sftptest.Start(t, sftptest.WithStallOnStat("/www/same.txt"))
 	writeRemoteFiles(t, srv, map[string]string{"/www/same.txt": "AAA"})
 
 	local := t.TempDir()
@@ -229,7 +229,7 @@ func TestSkipUnchangedStatSurvivesAConnectionDrop(t *testing.T) {
 	// The stat of the payload file kills the connection; the reconnect's
 	// fresh connection serves it clean, so the skip decision is made on a
 	// healthy stat.
-	srv := startTestServer(t, withDropOnRequest("Stat", "/www/same.txt"))
+	srv := sftptest.Start(t, sftptest.WithDropOnRequest("Stat", "/www/same.txt"))
 	writeRemoteFiles(t, srv, map[string]string{"/www/same.txt": "AAA"})
 
 	local := t.TempDir()

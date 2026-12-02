@@ -14,6 +14,7 @@ import (
 	"github.com/pkg/sftp"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // manifestName is the default manifest file name, the one a test config that
@@ -22,14 +23,14 @@ import (
 // manifest-name input (issue #108).
 const manifestName = config.DefaultManifestName
 
-func syncConfig(srv *testServer, local string) *config.Config {
+func syncConfig(srv *sftptest.Server, local string) *config.Config {
 	cfg := baseConfig(srv)
 	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www", Strategy: config.StrategySync}}
 	return cfg
 }
 
 func TestReadManifestWarnsWhenOpenFails(t *testing.T) {
-	srv := startTestServer(t, withFailOpen("/www/"+manifestName))
+	srv := sftptest.Start(t, sftptest.WithFailOpen("/www/"+manifestName))
 	// The manifest has to be there for this to be the case it names: a
 	// manifest that cannot be opened *and is not there* is a first sync, and
 	// is silent whether or not the server says so in its status code
@@ -37,7 +38,7 @@ func TestReadManifestWarnsWhenOpenFails(t *testing.T) {
 	seedRemoteFile(t, srv, "/www", manifestName, `{"version":3,"files":{}}`)
 	log := &recordingLogger{testLogger: testLogger{t}}
 
-	got, err := readManifest(srv.verifyClient(t), "/www", manifestName, log)
+	got, err := readManifest(srv.Client(t), "/www", manifestName, log)
 
 	if err != nil {
 		t.Fatalf("readManifest returned error %v, want nil for a non-connection open failure", err)
@@ -51,10 +52,10 @@ func TestReadManifestWarnsWhenOpenFails(t *testing.T) {
 }
 
 func TestReadManifestKeepsMissingManifestSilent(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	log := &recordingLogger{testLogger: testLogger{t}}
 
-	got, err := readManifest(srv.verifyClient(t), "/www", manifestName, log)
+	got, err := readManifest(srv.Client(t), "/www", manifestName, log)
 
 	if err != nil {
 		t.Fatalf("readManifest returned error %v, want nil for a missing manifest", err)
@@ -68,7 +69,7 @@ func TestReadManifestKeepsMissingManifestSilent(t *testing.T) {
 }
 
 func TestSyncIncremental(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
 		"a.txt":    "1",
@@ -121,8 +122,8 @@ func TestSyncIncremental(t *testing.T) {
 // The manifest is the only source of what may be deleted, so files placed on
 // the server by someone else are never touched.
 func TestSyncLeavesUnmanagedFilesAlone(t *testing.T) {
-	srv := startTestServer(t)
-	client := srv.verifyClient(t)
+	srv := sftptest.Start(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +146,7 @@ func TestSyncLeavesUnmanagedFilesAlone(t *testing.T) {
 }
 
 func TestSyncMaxDeletesGuard(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a", "b.txt": "b", "c.txt": "c"})
 
@@ -177,7 +178,7 @@ func TestSyncMaxDeletesGuard(t *testing.T) {
 }
 
 func TestCleanRefusesRemoteRoot(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a"})
 
@@ -191,7 +192,7 @@ func TestCleanRefusesRemoteRoot(t *testing.T) {
 }
 
 func TestSyncSingleFileRejected(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a"})
 
@@ -357,7 +358,7 @@ func TestHashPlanFilesFastPathIgnoresNormalizedMTimes(t *testing.T) {
 // distinct size and a clearly later mtime is still detected and re-uploaded
 // (size or mtime differing is all the fast path needs).
 func TestSyncFastPathSkipsUnchangedFile(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1", "keep.txt": "keep"})
 
@@ -393,7 +394,7 @@ func TestSyncFastPathSkipsUnchangedFile(t *testing.T) {
 // old whole-second mtime comparison and silently never deployed. Nanosecond
 // mtimes make the second run see the changed timestamp, re-hash and upload.
 func TestSyncFastPathCatchesSameSecondSameSizeEdit(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1"})
 	file := filepath.Join(local, "a.txt")
@@ -442,7 +443,7 @@ func TestSyncFastPathCatchesSameSecondSameSizeEdit(t *testing.T) {
 // documented behavior so a future change to the comparison doesn't silently
 // alter it either way.
 func TestSyncFastPathMissesIdenticalMtimeSameSizeEdit(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1"})
 
@@ -475,7 +476,7 @@ func TestSyncFastPathMissesIdenticalMtimeSameSizeEdit(t *testing.T) {
 }
 
 func TestSyncUpgradesV1Manifest(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1", "keep.txt": "keep"})
 
@@ -488,7 +489,7 @@ func TestSyncUpgradesV1Manifest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +544,7 @@ func TestSyncUpgradesV1Manifest(t *testing.T) {
 // for real, catch the mismatch and re-upload, then write a v3 manifest with
 // the nanosecond mtime recorded.
 func TestSyncUpgradesV2ManifestWithFullRehash(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "2"})
 	fi, err := os.Stat(filepath.Join(local, "a.txt"))
@@ -551,7 +552,7 @@ func TestSyncUpgradesV2ManifestWithFullRehash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}
@@ -608,9 +609,9 @@ func mustOpen(t *testing.T, client *sftp.Client, path string) *sftp.File {
 
 // readRemoteManifest fetches and decodes the manifest the server currently
 // holds for /www.
-func readRemoteManifest(t *testing.T, srv *testServer) manifest {
+func readRemoteManifest(t *testing.T, srv *sftptest.Server) manifest {
 	t.Helper()
-	data, err := io.ReadAll(mustOpen(t, srv.verifyClient(t), "/www/"+manifestName))
+	data, err := io.ReadAll(mustOpen(t, srv.Client(t), "/www/"+manifestName))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -625,8 +626,8 @@ func readRemoteManifest(t *testing.T, srv *testServer) manifest {
 // manifest recording the files that did upload, so the next run resumes
 // instead of re-uploading them.
 func TestSyncPartialUploadFailureWritesRecoveryManifest(t *testing.T) {
-	fault := &faultyPathCmd{method: "PosixRename", path: "/www/b.txt"}
-	srv := startTestServer(t, withFaultyPath(fault))
+	fault := &sftptest.FaultyPathCmd{Method: "PosixRename", Path: "/www/b.txt"}
+	srv := sftptest.Start(t, sftptest.WithFaultyPath(fault))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1", "b.txt": "1"})
@@ -640,7 +641,7 @@ func TestSyncPartialUploadFailureWritesRecoveryManifest(t *testing.T) {
 	}
 
 	writeTree(t, local, map[string]string{"a.txt": "2", "b.txt": "2"})
-	fault.enabled.Store(true)
+	fault.Enabled.Store(true)
 	stats, err := Run(context.Background(), cfg, testLogger{t})
 	if err == nil || !strings.Contains(err.Error(), "b.txt") {
 		t.Fatalf("expected the b.txt upload to fail, got %v", err)
@@ -662,7 +663,7 @@ func TestSyncPartialUploadFailureWritesRecoveryManifest(t *testing.T) {
 	}
 
 	// The fault clears; the retry must resume: only b.txt is re-uploaded.
-	fault.enabled.Store(false)
+	fault.Enabled.Store(false)
 	stats, err = Run(context.Background(), cfg, testLogger{t})
 	if err != nil {
 		t.Fatal(err)
@@ -679,8 +680,8 @@ func TestSyncPartialUploadFailureWritesRecoveryManifest(t *testing.T) {
 // manifest without the files that were actually removed, so the next run does
 // not count phantom deletions.
 func TestSyncPartialDeleteFailureWritesRecoveryManifest(t *testing.T) {
-	fault := &faultyPathCmd{method: "Remove", path: "/www/c.txt"}
-	srv := startTestServer(t, withFaultyPath(fault))
+	fault := &sftptest.FaultyPathCmd{Method: "Remove", Path: "/www/c.txt"}
+	srv := sftptest.Start(t, sftptest.WithFaultyPath(fault))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a", "b.txt": "b", "c.txt": "c"})
@@ -698,7 +699,7 @@ func TestSyncPartialDeleteFailureWritesRecoveryManifest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fault.enabled.Store(true)
+	fault.Enabled.Store(true)
 	stats, err := Run(context.Background(), cfg, testLogger{t})
 	if err == nil || !strings.Contains(err.Error(), "c.txt") {
 		t.Fatalf("expected the c.txt deletion to fail, got %v", err)
@@ -715,7 +716,7 @@ func TestSyncPartialDeleteFailureWritesRecoveryManifest(t *testing.T) {
 		t.Error("recovery manifest lost c.txt, which is still on the server")
 	}
 
-	fault.enabled.Store(false)
+	fault.Enabled.Store(false)
 	stats, err = Run(context.Background(), cfg, testLogger{t})
 	if err != nil {
 		t.Fatal(err)
@@ -732,7 +733,7 @@ func TestSyncPartialDeleteFailureWritesRecoveryManifest(t *testing.T) {
 // fails), the run must fail with the original upload error and only warn
 // about the manifest.
 func TestSyncRecoveryManifestWriteFailureIsNonFatal(t *testing.T) {
-	srv := startTestServer(t, withFailRename())
+	srv := sftptest.Start(t, sftptest.WithFailRename())
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1"})
@@ -763,7 +764,7 @@ func TestSyncRecoveryManifestWrittenAfterStall(t *testing.T) {
 	// carrying only the handshake plus the tiny manifest write stays well
 	// under that, so the recovery write goes through even though the big
 	// upload starved.
-	srv := startTestServer(t, withStallAfter(256*1024))
+	srv := sftptest.Start(t, sftptest.WithStallAfter(256*1024))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1", "b.txt": "1"})
@@ -821,7 +822,7 @@ func TestSyncRecoveryManifestWrittenAfterStall(t *testing.T) {
 }
 
 func TestSyncDryRunChangesNothing(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a", "b.txt": "b"})
 

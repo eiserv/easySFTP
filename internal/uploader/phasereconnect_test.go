@@ -13,13 +13,14 @@ import (
 	"time"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // Each leaf directory has its own retry scope. A connection drop while one
 // MkdirAll is active must reconnect and finish the other independent leaves,
 // rather than failing before uploads begin.
 func TestReconnectsDuringDirectorySetup(t *testing.T) {
-	srv := startTestServer(t, withDropOnRequest("Mkdir", "/www/b"))
+	srv := sftptest.Start(t, sftptest.WithDropOnRequest("Mkdir", "/www/b"))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
 		"a/one.txt": "one",
@@ -51,7 +52,7 @@ func TestReconnectsDuringDirectorySetup(t *testing.T) {
 // A connection drop during the clean strategy's delete sweep must redial and
 // finish the sweep, not fail the run.
 func TestCleanReconnectsDuringDeletePhase(t *testing.T) {
-	srv := startTestServer(t, withDropOnRequest("Remove", "/www/stale.txt"))
+	srv := sftptest.Start(t, sftptest.WithDropOnRequest("Remove", "/www/stale.txt"))
 	writeRemoteFiles(t, srv, map[string]string{
 		"/www/stale.txt":     "old",
 		"/www/sub/stale.txt": "old",
@@ -91,7 +92,7 @@ func TestCleanReconnectsDuringDeletePhase(t *testing.T) {
 // A connection drop during the clean strategy's remote scan must redial and
 // rescan; the scan is idempotent.
 func TestCleanReconnectsDuringRemoteScan(t *testing.T) {
-	srv := startTestServer(t, withDropOnRequest("List", "/www/sub"))
+	srv := sftptest.Start(t, sftptest.WithDropOnRequest("List", "/www/sub"))
 	writeRemoteFiles(t, srv, map[string]string{
 		"/www/stale.txt":     "old",
 		"/www/sub/stale.txt": "old",
@@ -120,7 +121,7 @@ func TestCleanReconnectsDuringRemoteScan(t *testing.T) {
 // A connection drop during the sync strategy's delete phase must redial,
 // finish the deletions and leave a manifest matching the local tree.
 func TestSyncReconnectsDuringDeletePhase(t *testing.T) {
-	srv := startTestServer(t, withDropOnRequest("Remove", "/www/b.txt"))
+	srv := sftptest.Start(t, sftptest.WithDropOnRequest("Remove", "/www/b.txt"))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "A", "b.txt": "B"})
@@ -163,7 +164,7 @@ func TestSyncReconnectsDuringDeletePhase(t *testing.T) {
 // A server that hangs during the delete sweep must trip stall-timeout and
 // fail the run fast, instead of hanging until the job-level timeout.
 func TestStallTimeoutCoversDeletePhase(t *testing.T) {
-	srv := startTestServer(t, withStallOnRequest("Remove", "/www/stale.txt"))
+	srv := sftptest.Start(t, sftptest.WithStallOnRequest("Remove", "/www/stale.txt"))
 	writeRemoteFiles(t, srv, map[string]string{"/www/stale.txt": "old"})
 
 	local := t.TempDir()

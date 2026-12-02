@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // checkRemoteRoot is the one delete guard that is always on and cannot be
@@ -86,11 +87,11 @@ func TestCheckRemoteRoot(t *testing.T) {
 // ignores it. This is the shape a workflow lands in when an expression leaves
 // a trailing "/.." on the target.
 func TestCleanRefusesTargetAboveTheLoginDirectory(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a"})
 
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www/keep"); err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/pkg/sftp"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // shrinkStaleTempMaxAge makes every existing temp file immediately eligible
@@ -68,8 +69,8 @@ func TestIsTempFileName(t *testing.T) {
 func TestSweepRemovesStaleTempFiles(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	srv := startTestServer(t)
-	client := srv.verifyClient(t)
+	srv := sftptest.Start(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www/sub"); err != nil {
 		t.Fatal(err)
 	}
@@ -122,8 +123,8 @@ func TestSweepRemovesStaleTempFiles(t *testing.T) {
 // in-progress upload; deleting it would turn an (unsupported but real)
 // concurrent deploy race into a corrupted deploy, so it must survive.
 func TestSweepKeepsFreshTempFiles(t *testing.T) {
-	srv := startTestServer(t)
-	client := srv.verifyClient(t)
+	srv := sftptest.Start(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func TestSweepKeepsFreshTempFiles(t *testing.T) {
 func TestSweepKeepsPlannedTargetsNamedLikeTempFiles(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"app.js" + tmpSuffix + ".3": "real content"})
 
@@ -184,9 +185,9 @@ func TestSweepKeepsPlannedTargetsNamedLikeTempFiles(t *testing.T) {
 func TestSweepStaysWithinDeploymentBase(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	rec := &listRecorder{}
-	srv := startTestServer(t, withListRecorder(rec))
-	client := srv.verifyClient(t)
+	rec := &sftptest.ListRecorder{}
+	srv := sftptest.Start(t, sftptest.WithListRecorder(rec))
+	client := srv.Client(t)
 	if err := client.MkdirAll("/var/www/html/blog/sub"); err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +228,7 @@ func TestSweepStaysWithinDeploymentBase(t *testing.T) {
 			t.Errorf("stale temp file inside the deployment survived: %s", swept)
 		}
 	}
-	for _, dir := range rec.listed() {
+	for _, dir := range rec.Listed() {
 		if dir != "/var/www/html/blog" && dir != "/var/www/html/blog/sub" {
 			t.Errorf("a directory outside the deployment was listed: %s", dir)
 		}
@@ -242,7 +243,7 @@ func TestSweepStaysWithinDeploymentBase(t *testing.T) {
 func TestSyncSweepKeepsUnchangedTargetsNamedLikeTempFiles(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	literal := "app.js" + tmpSuffix + ".3"
 	writeTree(t, local, map[string]string{literal: "real content", "other.txt": "1"})
@@ -286,7 +287,7 @@ func TestSyncSweepKeepsUnchangedTargetsNamedLikeTempFiles(t *testing.T) {
 func TestSweepRunsForSyncUploads(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1"})
 
@@ -295,7 +296,7 @@ func TestSweepRunsForSyncUploads(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeRemoteFile(t, srv.verifyClient(t), "/www/a.txt"+tmpSuffix+".42", "partial")
+	writeRemoteFile(t, srv.Client(t), "/www/a.txt"+tmpSuffix+".42", "partial")
 	// a.txt changes, so the next sync uploads into /www and sweeps it.
 	writeTree(t, local, map[string]string{"a.txt": "2"})
 
@@ -313,7 +314,7 @@ func TestSweepRunsForSyncUploads(t *testing.T) {
 func TestSweepReachesPlannedDirectoryWithNoChangedFiles(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
 		"index.html":       "1",
@@ -325,7 +326,7 @@ func TestSweepReachesPlannedDirectoryWithNoChangedFiles(t *testing.T) {
 	}
 
 	orphan := "/www/assets/deep/old.js" + tmpSuffix + ".42"
-	writeRemoteFile(t, srv.verifyClient(t), orphan, "partial")
+	writeRemoteFile(t, srv.Client(t), orphan, "partial")
 	// No local file changed. The upload subset is empty, but the deployment's
 	// full planned directory set still reaches assets/deep.
 	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
@@ -340,8 +341,8 @@ func TestSweepReachesPlannedDirectoryWithNoChangedFiles(t *testing.T) {
 func TestSweepSkippedInDryRun(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	srv := startTestServer(t)
-	client := srv.verifyClient(t)
+	srv := sftptest.Start(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}
@@ -367,8 +368,8 @@ func TestSweepSkippedInDryRun(t *testing.T) {
 func TestSweepListFailureDoesNotFailDeploy(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	srv := startTestServer(t, withFailList("/www"))
-	client := srv.verifyClient(t)
+	srv := sftptest.Start(t, sftptest.WithFailList("/www"))
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}
@@ -395,8 +396,8 @@ func TestSweepListFailureDoesNotFailDeploy(t *testing.T) {
 func TestSweepTicksWatchdog(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	srv := startTestServer(t)
-	client := srv.verifyClient(t)
+	srv := sftptest.Start(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}
@@ -425,9 +426,9 @@ func TestSweepTicksWatchdog(t *testing.T) {
 func TestCleanListsEachDirectoryOnceAndSkipsTheSweep(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
 
-	rec := &listRecorder{}
-	srv := startTestServer(t, withListRecorder(rec))
-	client := srv.verifyClient(t)
+	rec := &sftptest.ListRecorder{}
+	srv := sftptest.Start(t, sftptest.WithListRecorder(rec))
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www/sub"); err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +444,7 @@ func TestCleanListsEachDirectoryOnceAndSkipsTheSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	listed := rec.listed()
+	listed := rec.Listed()
 	counts := map[string]int{}
 	for _, dir := range listed {
 		counts[dir]++

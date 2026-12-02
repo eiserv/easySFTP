@@ -4,17 +4,17 @@ import (
 	"context"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/eiserv/easySFTP/v3/internal/autotune"
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // autoConfig is baseConfig with every transport setting left to easySFTP, the
 // way config.Load leaves an inline run and a config file that writes "auto".
-func autoConfig(srv *testServer) *config.Config {
+func autoConfig(srv *sftptest.Server) *config.Config {
 	cfg := baseConfig(srv)
 	cfg.Auto = config.AutoSettings{Connections: true, Concurrency: true, RequestConcurrency: true}
 	return cfg
@@ -27,7 +27,7 @@ func autoConfig(srv *testServer) *config.Config {
 // and not something to assert a number for; the decisions themselves are
 // pinned against measured links in internal/autotune.
 func TestAutoUploadsEverythingWithNothingConfigured(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 40)
 
@@ -41,7 +41,7 @@ func TestAutoUploadsEverythingWithNothingConfigured(t *testing.T) {
 	if stats.FilesUploaded != 40 {
 		t.Fatalf("uploaded %d file(s), want 40", stats.FilesUploaded)
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got > autotune.MaxConnections {
+	if got := srv.Accepted(); got > autotune.MaxConnections {
 		t.Errorf("opened %d connection(s), more than the policy maximum of %d", got, autotune.MaxConnections)
 	}
 	for _, name := range []string{"/www/file00.txt", "/www/file39.txt"} {
@@ -60,7 +60,7 @@ func TestAutoUploadsEverythingWithNothingConfigured(t *testing.T) {
 // advanced.skip_unchanged is not, because then nothing is known to be uploaded
 // at all.
 func TestAutoPlansPerDeployment(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := autoConfig(srv)
 	tune := newTuning(cfg)
 	tune.setLink(autotune.Link{RTT: 13 * time.Millisecond, Handshake: 360 * time.Millisecond})
@@ -89,7 +89,7 @@ func TestAutoPlansPerDeployment(t *testing.T) {
 // one cannot be traced without rerunning the deploy. Debug level gets the
 // features, the link and the answer in one line (issue #209, "Observability").
 func TestAutoReportsItsDecision(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 6)
 
@@ -116,7 +116,7 @@ func TestAutoReportsItsDecision(t *testing.T) {
 // that already tuned its deploy must get exactly what it wrote, no probe and
 // no line about tuning.
 func TestAutoStaysQuietAndFixedWhenTheConfigurationPinsEverything(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 9)
 
@@ -130,7 +130,7 @@ func TestAutoStaysQuietAndFixedWhenTheConfigurationPinsEverything(t *testing.T) 
 	if _, err := Run(context.Background(), cfg, log); err != nil {
 		t.Fatal(err)
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != 3 {
+	if got := srv.Accepted(); got != 3 {
 		t.Errorf("opened %d connection(s), want the configured 3", got)
 	}
 	if _, ok := findLine(log.infos, "auto tuning:"); ok {
@@ -141,7 +141,7 @@ func TestAutoStaysQuietAndFixedWhenTheConfigurationPinsEverything(t *testing.T) 
 // TestAutoLeavesAPinnedSettingAloneAndChoosesAroundIt is the mixed case the
 // issue calls out: connections pinned, the rest adaptive.
 func TestAutoLeavesAPinnedSettingAloneAndChoosesAroundIt(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 12)
 
@@ -157,7 +157,7 @@ func TestAutoLeavesAPinnedSettingAloneAndChoosesAroundIt(t *testing.T) {
 	if stats.FilesUploaded != 12 {
 		t.Fatalf("uploaded %d file(s), want 12", stats.FilesUploaded)
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != 3 {
+	if got := srv.Accepted(); got != 3 {
 		t.Errorf("opened %d connection(s); a pinned pool is never talked out of by the policy", got)
 	}
 }
@@ -168,7 +168,7 @@ func TestAutoLeavesAPinnedSettingAloneAndChoosesAroundIt(t *testing.T) {
 // than one refusal per slot. The spread is set by hand because a server this
 // close is never given a pool by the policy itself.
 func TestAutoPoolStopsAskingAfterARefusal(t *testing.T) {
-	srv := startTestServer(t, withMaxConns(1))
+	srv := sftptest.Start(t, sftptest.WithMaxConns(1))
 	cfg := autoConfig(srv)
 
 	tune := newTuning(cfg)
@@ -192,7 +192,7 @@ func TestAutoPoolStopsAskingAfterARefusal(t *testing.T) {
 
 	// One accepted connection plus the single attempt the server dropped: the
 	// pool must not try the remaining slots one by one.
-	if got := atomic.LoadInt32(&srv.accepted); got != 2 {
+	if got := srv.Accepted(); got != 2 {
 		t.Errorf("the server saw %d connection attempt(s), want 2: one that worked and one refusal, then no more", got)
 	}
 	if n := countLines(log.warnings, "would not open more than"); n != 1 {
@@ -211,7 +211,7 @@ func TestAutoPoolStopsAskingAfterARefusal(t *testing.T) {
 // start sixty-four goroutines and a two-thousand-file deploy is not held at
 // four.
 func TestAutoSizesTheWorkersToTheWork(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := autoConfig(srv)
 	tune := newTuning(cfg)
 
@@ -286,7 +286,7 @@ func TestRuntimeControllerWidensThePoolWhileTheTransferRuns(t *testing.T) {
 	defer func(v time.Duration) { tuningInterval = v }(tuningInterval)
 	tuningInterval = 10 * time.Millisecond
 
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := autoConfig(srv)
 	tune := newTuning(cfg)
 	tune.resolveRunWide(autotune.Workload{Uploads: 1000, UploadBytes: 1000 << 20, LargestUpload: 1 << 20})
@@ -351,7 +351,7 @@ func TestRuntimeControllerNarrowsTheSpreadWithoutClosingConnections(t *testing.T
 	defer func(v time.Duration) { tuningInterval = v }(tuningInterval)
 	tuningInterval = 10 * time.Millisecond
 
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := autoConfig(srv)
 	tune := newTuning(cfg)
 	tune.resolveRunWide(autotune.Workload{Uploads: 1000, UploadBytes: 1000 << 20, LargestUpload: 1 << 20})
@@ -447,7 +447,7 @@ func waitForSpread(t *testing.T, sess *session, want func(int) bool) bool {
 // measure or anything it is allowed to change, and starting a goroutine to
 // find that out every deployment would be waste.
 func TestRuntimeControllerStaysOutOfDryRunsAndPinnedRuns(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 5)
 
@@ -493,7 +493,7 @@ func TestTheLinkProbeIsSkippedWhenItCannotChangeAnything(t *testing.T) {
 // zero there would be read as "unmeasurable" and answered with a stand-in
 // meant for a link nobody could measure at all.
 func TestTheLinkProbeMeasuresAServerFasterThanTheClock(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := autoConfig(srv)
 	tune := newTuning(cfg)
 	tune.resolveRunWide(autotune.Workload{Uploads: 100, UploadBytes: 1 << 20, LargestUpload: 1 << 12})
@@ -528,7 +528,7 @@ func TestTheLinkProbeMeasuresAServerFasterThanTheClock(t *testing.T) {
 // change, dialed nothing, and the run took what six connections take while
 // reporting eight.
 func TestAWiderPoolOnlyReachesFilesThatHaveNotStarted(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := autoConfig(srv)
 	tune := newTuning(cfg)
 	tune.resolveRunWide(autotune.Workload{Uploads: 56, UploadBytes: 12 << 20, LargestUpload: 2 << 20})
@@ -546,7 +546,7 @@ func TestAWiderPoolOnlyReachesFilesThatHaveNotStarted(t *testing.T) {
 			t.Fatalf("acquire(%d) returned no client", i)
 		}
 	}
-	bound := atomic.LoadInt32(&srv.accepted)
+	bound := srv.Accepted()
 	if bound != 2 {
 		t.Fatalf("the server saw %d connection(s) for a spread of 2, want 2", bound)
 	}
@@ -556,7 +556,7 @@ func TestAWiderPoolOnlyReachesFilesThatHaveNotStarted(t *testing.T) {
 	if got := sess.setSpread(4); got != 4 {
 		t.Fatalf("setSpread(4) = %d, want the pool to widen", got)
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != bound {
+	if got := srv.Accepted(); got != bound {
 		t.Errorf("widening the spread dialed %d connection(s) with every file already bound, want none", got-bound)
 	}
 
@@ -566,7 +566,7 @@ func TestAWiderPoolOnlyReachesFilesThatHaveNotStarted(t *testing.T) {
 			t.Fatalf("acquire(%d) returned no client", i)
 		}
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != bound+2 {
+	if got := srv.Accepted(); got != bound+2 {
 		t.Errorf("the server saw %d connection(s) after two more files, want %d: growth reaches the queue and only the queue",
 			got, bound+2)
 	}
@@ -577,7 +577,7 @@ func TestAWiderPoolOnlyReachesFilesThatHaveNotStarted(t *testing.T) {
 // the plan alone, and a run that says so under debug is a run whose counters
 // can be believed (issue #217).
 func TestTheRuntimeStageDoesNotStartWhereItCannotHelp(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 6)
 

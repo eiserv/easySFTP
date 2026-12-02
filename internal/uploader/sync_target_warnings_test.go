@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // TestRunWarnsWhenCleanTargetOverlapsSyncTarget pins the run-level warning
@@ -18,7 +19,7 @@ import (
 // manifest along with the files, so the sync starts with no manifest to
 // compare against and re-uploads the whole site on every run.
 func TestRunWarnsWhenCleanTargetOverlapsSyncTarget(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	site := t.TempDir()
 	writeTree(t, site, map[string]string{"index.html": "site"})
 	empty := t.TempDir()
@@ -82,7 +83,7 @@ func TestRunWarnsWhenCleanTargetOverlapsSyncTarget(t *testing.T) {
 // of a subdirectory, both local files are unchanged, so the sync skips both
 // and the file the clean deleted stays missing on the server.
 func TestRunWarnsWhenCleanTargetIsInsideSyncTarget(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	site := t.TempDir()
 	writeTree(t, site, map[string]string{"index.html": "site", "cache/ttl.txt": "5m"})
 	empty := t.TempDir()
@@ -139,7 +140,7 @@ func TestRunWarnsWhenCleanTargetIsInsideSyncTarget(t *testing.T) {
 // cannot silently stop the test from testing anything; the allow-any-host-key
 // warning this config legitimately triggers is not an overlap warning.
 func TestRunIsQuietWithoutTargetOverlaps(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	site := t.TempDir()
 	empty := t.TempDir()
 	writeTree(t, site, map[string]string{"index.html": "site"})

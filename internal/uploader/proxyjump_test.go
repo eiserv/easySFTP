@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // proxyFor returns proxy settings pointing at the jump server, pinned to its
@@ -15,14 +16,14 @@ func proxyFor(jump *testJumpServer) *config.Proxy {
 	return &config.Proxy{
 		Server:              jump.Host,
 		Port:                jump.Port,
-		Username:            testUser,
-		Password:            testPassword,
+		Username:            sftptest.User,
+		Password:            sftptest.Password,
 		HostKeyFingerprints: []string{jump.HostKeySHA256},
 	}
 }
 
 func TestProxyJumpUpload(t *testing.T) {
-	target := startTestServer(t)
+	target := sftptest.Start(t)
 	jump := startTestJumpServer(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "via bastion", "sub/a.txt": "a"})
@@ -48,7 +49,7 @@ func TestProxyJumpUpload(t *testing.T) {
 }
 
 func TestProxyJumpVerifiesJumpHostKey(t *testing.T) {
-	target := startTestServer(t)
+	target := sftptest.Start(t)
 	jump := startTestJumpServer(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "x"})
@@ -69,7 +70,7 @@ func TestProxyJumpVerifiesJumpHostKey(t *testing.T) {
 }
 
 func TestProxyJumpVerifiesTargetHostKey(t *testing.T) {
-	target := startTestServer(t)
+	target := sftptest.Start(t)
 	jump := startTestJumpServer(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "x"})
@@ -86,7 +87,7 @@ func TestProxyJumpVerifiesTargetHostKey(t *testing.T) {
 }
 
 func TestProxyJumpUnpinnedHopRequiresOptIn(t *testing.T) {
-	target := startTestServer(t)
+	target := sftptest.Start(t)
 	jump := startTestJumpServer(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "x"})

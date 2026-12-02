@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // Issue #315: sync deletes what no longer exists locally. A file the user
@@ -13,7 +15,7 @@ import (
 // is to start managing it on the server by hand, so deleting it on the next
 // sync destroys exactly the copy the user meant to keep.
 func TestSyncLeavesANewlyExcludedFileOnTheServer(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home", "config.php": "repo config"})
 
@@ -60,7 +62,7 @@ func TestSyncLeavesANewlyExcludedFileOnTheServer(t *testing.T) {
 // A directory pattern excludes everything below it, which matchesHow
 // resolves through the ancestors, so the released set is the whole subtree.
 func TestSyncLeavesANewlyExcludedDirectoryOnTheServer(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
 		"index.html":           "home",
@@ -90,7 +92,7 @@ func TestSyncLeavesANewlyExcludedDirectoryOnTheServer(t *testing.T) {
 // What did not change: a file that is gone locally is still deleted, in the
 // same run that releases an excluded one.
 func TestSyncStillDeletesAFileGoneLocallyNextToAnExcludedOne(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home", "old.html": "old", "config.php": "c"})
 	if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {
@@ -116,7 +118,7 @@ func TestSyncStillDeletesAFileGoneLocallyNextToAnExcludedOne(t *testing.T) {
 // A file that turned into a symlink is skipped by the planner (SFTP uploads
 // regular files only) but still exists locally, so it is released too.
 func TestSyncLeavesAFileThatBecameASymlinkOnTheServer(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home", "robots.txt": "deployed", "shared/robots.txt": "shared"})
 	if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {
@@ -144,7 +146,7 @@ func TestSyncLeavesAFileThatBecameASymlinkOnTheServer(t *testing.T) {
 // directory to be a file would fail the upload on every run (issue #280),
 // so it still goes, like any other entry in the upload's way.
 func TestSyncStillDeletesAnExcludedEntryInTheUploadsWay(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home", "about/team.html": "team"})
 	if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {

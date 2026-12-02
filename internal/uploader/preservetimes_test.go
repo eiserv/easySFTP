@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // setLocalMtimes stamps every given relative path under root with mtime.
@@ -22,8 +23,8 @@ func setLocalMtimes(t *testing.T, root string, mtime time.Time, rels ...string) 
 }
 
 func TestPreserveTimesRequestsLocalMtime(t *testing.T) {
-	rec := &chtimesRecorder{}
-	srv := startTestServer(t, withChtimesRecorder(rec))
+	rec := &sftptest.ChtimesRecorder{}
+	srv := sftptest.Start(t, sftptest.WithChtimesRecorder(rec))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "hi", "sub/a.txt": "a"})
 	want := time.Date(2020, 5, 4, 3, 2, 1, 0, time.UTC)
@@ -38,11 +39,9 @@ func TestPreserveTimesRequestsLocalMtime(t *testing.T) {
 	}
 
 	got := map[string]int64{}
-	rec.mu.Lock()
-	for _, c := range rec.calls {
-		got[c.path] = c.mtime
+	for _, c := range rec.Calls() {
+		got[c.Path] = c.Mtime
 	}
-	rec.mu.Unlock()
 	for _, p := range []string{"/www/index.html", "/www/sub/a.txt"} {
 		if got[p] != want.Unix() {
 			t.Errorf("expected mtime %d requested for %s, got %d (calls: %+v)", want.Unix(), p, got[p], got)
@@ -51,8 +50,8 @@ func TestPreserveTimesRequestsLocalMtime(t *testing.T) {
 }
 
 func TestPreserveTimesOffByDefault(t *testing.T) {
-	rec := &chtimesRecorder{}
-	srv := startTestServer(t, withChtimesRecorder(rec))
+	rec := &sftptest.ChtimesRecorder{}
+	srv := sftptest.Start(t, sftptest.WithChtimesRecorder(rec))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "hi"})
 
@@ -62,15 +61,13 @@ func TestPreserveTimesOffByDefault(t *testing.T) {
 	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
 		t.Fatal(err)
 	}
-	rec.mu.Lock()
-	defer rec.mu.Unlock()
-	if len(rec.calls) != 0 {
-		t.Errorf("expected no modification-time requests without preserve-times, got %+v", rec.calls)
+	if calls := rec.Calls(); len(calls) != 0 {
+		t.Errorf("expected no modification-time requests without preserve-times, got %+v", calls)
 	}
 }
 
 func TestPreserveTimesFailureWarnsOnceNotPerFile(t *testing.T) {
-	srv := startTestServer(t, withFailSetstat())
+	srv := sftptest.Start(t, sftptest.WithFailSetstat())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1", "b.txt": "2", "c.txt": "3"})
 

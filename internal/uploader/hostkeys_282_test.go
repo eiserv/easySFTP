@@ -13,14 +13,15 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // multiKeyServer is the issue #282 fixture: one server, two host key types.
 // The Ed25519 key is the one the user pinned (srv.HostPubKey); the ECDSA key
 // is the one Go's default client preference would make the server present.
-func multiKeyServer(t *testing.T) (*testServer, string) {
+func multiKeyServer(t *testing.T) (*sftptest.Server, string) {
 	t.Helper()
-	srv := startTestServer(t, withExtraECDSAHostKey())
+	srv := sftptest.Start(t, sftptest.WithExtraECDSAHostKey())
 	return srv, net.JoinHostPort(srv.Host, strconv.Itoa(srv.Port))
 }
 

@@ -6,20 +6,21 @@ import (
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // TestMaxDeletesCountsDirectories: safety.max_deletes used to be handed only
 // the file count, so a clean run against a tree of empty directories walked
 // straight past the limit (issue #237).
 func TestMaxDeletesCountsDirectories(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "new"})
 
 	// One file and four directories on the server: five removals in total.
 	seedRemoteFile(t, srv, "/www", "old.txt", "old")
 	for _, dir := range []string{"/www/a", "/www/b", "/www/c", "/www/d"} {
-		if err := srv.verifyClient(t).MkdirAll(dir); err != nil {
+		if err := srv.Client(t).MkdirAll(dir); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -42,7 +43,7 @@ func TestMaxDeletesCountsDirectories(t *testing.T) {
 // issue: directory removals were absent from the run's statistics, so the job
 // summary and the outputs under-reported what the run did.
 func TestMaxDeletesReportsDirectoriesRemoved(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "new"})
 
@@ -68,7 +69,7 @@ func TestMaxDeletesReportsDirectoriesRemoved(t *testing.T) {
 // execute functions, so a config file with N deployments allowed N times the
 // limit. The key lives under a run-wide safety: section.
 func TestMaxDeletesIsRunWide(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "new"})
 

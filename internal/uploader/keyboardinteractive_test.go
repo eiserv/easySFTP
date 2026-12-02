@@ -3,14 +3,14 @@ package uploader
 import (
 	"context"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 func TestKeyboardInteractivePasswordUpload(t *testing.T) {
-	srv := startTestServer(t, withKeyboardInteractiveOnly())
+	srv := sftptest.Start(t, sftptest.WithKeyboardInteractiveOnly())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "keyboard interactive"})
 
@@ -56,7 +56,7 @@ func TestPasswordChallengeRejectsMultipleSecretQuestions(t *testing.T) {
 // whole reconnect budget because it did not read as an authentication
 // failure. It is one, and must fail on the first attempt with that wording.
 func TestRefusedKeyboardInteractiveIsAnAuthFailure(t *testing.T) {
-	srv := startTestServer(t, withKeyboardInteractiveRefused())
+	srv := sftptest.Start(t, sftptest.WithKeyboardInteractiveRefused())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "x"})
 
@@ -64,7 +64,7 @@ func TestRefusedKeyboardInteractiveIsAnAuthFailure(t *testing.T) {
 	cfg.Password = "not the password"
 	cfg.Retries = 2
 	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www"}}
-	before := atomic.LoadInt32(&srv.accepted)
+	before := srv.Accepted()
 	_, err := Run(context.Background(), cfg, testLogger{t})
 	if err == nil {
 		t.Fatal("a wrong password was accepted")
@@ -72,13 +72,13 @@ func TestRefusedKeyboardInteractiveIsAnAuthFailure(t *testing.T) {
 	if !strings.Contains(err.Error(), "ssh: unable to authenticate as \"testuser\"") {
 		t.Errorf("the error does not say authentication failed: %v", err)
 	}
-	if got := atomic.LoadInt32(&srv.accepted) - before; got != 1 {
+	if got := srv.Accepted() - before; got != 1 {
 		t.Errorf("an authentication failure was retried: %d connection(s), want 1", got)
 	}
 
 	// The right password still logs in: the refusal only matters once the
 	// password has already failed.
-	cfg.Password = testPassword
+	cfg.Password = sftptest.Password
 	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
 		t.Fatalf("the right password failed: %v", err)
 	}

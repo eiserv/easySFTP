@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/autotune"
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // poolTree writes n small files, enough of them that every pool slot is used
@@ -26,19 +26,19 @@ func poolTree(t *testing.T, root string, n int) {
 // TestConnectionPoolOpensConfiguredConnections pins the point of issue #158:
 // advanced.connections opens that many SSH connections, and the default of one
 // keeps the single-connection behavior. The count is read before any
-// verifyClient runs, since those dial the same server.
+// srv.Client session opens, since those dial the same server.
 func TestConnectionPoolOpensConfiguredConnections(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		connections int
-		want        int32
+		want        int
 	}{
 		{"default is one connection", 0, 1},
 		{"explicit single connection", 1, 1},
 		{"pool of three", 3, 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := startTestServer(t)
+			srv := sftptest.Start(t)
 			local := t.TempDir()
 			poolTree(t, local, 9)
 
@@ -51,7 +51,7 @@ func TestConnectionPoolOpensConfiguredConnections(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := atomic.LoadInt32(&srv.accepted); got != tc.want {
+			if got := srv.Accepted(); got != tc.want {
 				t.Errorf("expected %d connection(s), got %d", tc.want, got)
 			}
 			if stats.FilesUploaded != 9 {
@@ -68,7 +68,7 @@ func TestConnectionPoolOpensConfiguredConnections(t *testing.T) {
 // is a handshake for nothing, so the pool is capped at the number of parallel
 // uploads and says so.
 func TestConnectionPoolNeverExceedsConcurrency(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 6)
 
@@ -81,7 +81,7 @@ func TestConnectionPoolNeverExceedsConcurrency(t *testing.T) {
 	if _, err := Run(context.Background(), cfg, log); err != nil {
 		t.Fatal(err)
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != 2 {
+	if got := srv.Accepted(); got != 2 {
 		t.Errorf("expected the pool to be capped at concurrency (2), got %d connection(s)", got)
 	}
 	if !containsSubstring(log.infos, "only 2 file(s) upload in parallel") {
@@ -93,7 +93,7 @@ func TestConnectionPoolNeverExceedsConcurrency(t *testing.T) {
 // and per-account limits on shared hosting are real, so a refused extra
 // connection must cost a warning and not the deploy.
 func TestConnectionPoolDegradesWhenServerRefusesConnections(t *testing.T) {
-	srv := startTestServer(t, withMaxConns(1))
+	srv := sftptest.Start(t, sftptest.WithMaxConns(1))
 	local := t.TempDir()
 	poolTree(t, local, 6)
 
@@ -124,10 +124,10 @@ func TestConnectionPoolDegradesWhenServerRefusesConnections(t *testing.T) {
 //
 // The workers start together, the way a real upload phase does, so several
 // slots are already waiting for their own connection when the refusal lands
-// and they are aliased as well: withMaxConns(2) grants the initial connection
+// and they are aliased as well: sftptest.WithMaxConns(2) grants the initial connection
 // plus one dial, and everything past that must count as one, not as its slot.
 func TestGrantedCountsTheConnectionsTheServerGave(t *testing.T) {
-	srv := startTestServer(t, withMaxConns(2))
+	srv := sftptest.Start(t, sftptest.WithMaxConns(2))
 	cfg := autoConfig(srv)
 
 	tune := newTuning(cfg)
@@ -170,7 +170,7 @@ func TestGrantedCountsTheConnectionsTheServerGave(t *testing.T) {
 // the run remembers still has to be the grant, because the cache writes it
 // either way.
 func TestGrantedCountsAliasesWithPinnedConnections(t *testing.T) {
-	srv := startTestServer(t, withMaxConns(1))
+	srv := sftptest.Start(t, sftptest.WithMaxConns(1))
 	cfg := baseConfig(srv)
 	cfg.Connections = 4
 

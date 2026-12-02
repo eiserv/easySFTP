@@ -3,9 +3,10 @@ package uploader
 import (
 	"context"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // waitFor polls cond until it holds or the deadline passes.
@@ -33,7 +34,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 // go test -race does not catch this: it is a lock-hold-duration and liveness
 // problem, not a data race.
 func TestCloseSSHRunsDuringAnInFlightReconnect(t *testing.T) {
-	srv := startTestServer(t, withHangHandshakeAfter(1))
+	srv := sftptest.Start(t, sftptest.WithHangHandshakeAfter(1))
 	cfg := baseConfig(srv)
 	cfg.Retries = 3
 
@@ -52,7 +53,7 @@ func TestCloseSSHRunsDuringAnInFlightReconnect(t *testing.T) {
 		_, _ = sess.reconnect(context.Background(), c, c.gen, nil)
 	}()
 	waitFor(t, "the redial to reach the server", func() bool {
-		return atomic.LoadInt32(&srv.accepted) > 1
+		return srv.Accepted() > 1
 	})
 
 	closed := make(chan struct{})
@@ -66,13 +67,13 @@ func TestCloseSSHRunsDuringAnInFlightReconnect(t *testing.T) {
 		t.Fatal("closeSSH blocked behind an in-flight reconnect; the stall watchdog cannot fire")
 	}
 
-	srv.closeLiveConns() // unblock the hung handshake
+	srv.CloseConns() // unblock the hung handshake
 	<-reconnectDone
 	sess.close()
 }
 
 func TestSessionReadsRunDuringAnInFlightPooledDial(t *testing.T) {
-	srv := startTestServer(t, withHangHandshakeAfter(1))
+	srv := sftptest.Start(t, sftptest.WithHangHandshakeAfter(1))
 	cfg := baseConfig(srv)
 	cfg.Connections = 2
 	cfg.Concurrency = 2
@@ -88,7 +89,7 @@ func TestSessionReadsRunDuringAnInFlightPooledDial(t *testing.T) {
 		close(acquired)
 	}()
 	waitFor(t, "the pooled dial to reach the server", func() bool {
-		return atomic.LoadInt32(&srv.accepted) > 1
+		return srv.Accepted() > 1
 	})
 
 	read := make(chan struct{})
@@ -102,7 +103,7 @@ func TestSessionReadsRunDuringAnInFlightPooledDial(t *testing.T) {
 		t.Fatal("a session read blocked behind an in-flight pooled handshake")
 	}
 
-	srv.closeLiveConns()
+	srv.CloseConns()
 	<-acquired
 	sess.close()
 }
@@ -112,7 +113,7 @@ func TestSessionReadsRunDuringAnInFlightPooledDial(t *testing.T) {
 // workers that all fail on the same connection cost one reconnect between
 // them, not one each.
 func TestConcurrentReconnectsCollapseIntoOne(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := baseConfig(srv)
 	cfg.Retries = 5
 
@@ -164,7 +165,7 @@ func TestConcurrentReconnectsCollapseIntoOne(t *testing.T) {
 // (no race against the backoff); the redial below still dials a healthy
 // server and completes, which is what makes the refusal observable.
 func TestKillDuringAnInFlightRedialClosesTheFreshConnection(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := baseConfig(srv)
 	cfg.Retries = 3
 

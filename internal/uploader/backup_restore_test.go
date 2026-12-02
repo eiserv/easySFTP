@@ -7,6 +7,7 @@ import (
 	"github.com/pkg/sftp"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // Issue #318, sweep half. A publish without posix-rename interrupted between
@@ -17,7 +18,7 @@ import (
 // again, so the file stayed gone after a green run.
 func TestSweepRestoresAParkedBackupWhoseLiveFileIsMissing(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home", "about.html": "about"})
 	if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {
@@ -25,7 +26,7 @@ func TestSweepRestoresAParkedBackupWhoseLiveFileIsMissing(t *testing.T) {
 	}
 
 	// The state an interrupted publish leaves behind.
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.Rename("/www/index.html", "/www/index.html"+bakSuffix); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func TestSweepRestoresAParkedBackupWhoseLiveFileIsMissing(t *testing.T) {
 // copy of an older version and is still swept.
 func TestSweepStillRemovesABackupWhoseLiveFileExists(t *testing.T) {
 	shrinkStaleTempMaxAge(t)
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	seedRemoteFile(t, srv, "/www", "index.html", "current")
 	seedRemoteFile(t, srv, "/www", "index.html"+bakSuffix, "older")
 
@@ -79,8 +80,8 @@ func TestSweepStillRemovesABackupWhoseLiveFileExists(t *testing.T) {
 // the publish path.
 func TestNonAtomicPublishRestoresAParkedBackupBeforeReplacing(t *testing.T) {
 	t.Run("the rename fails: the parked content is live again", func(t *testing.T) {
-		srv := startTestServer(t,
-			withFailPosixRename(sftp.ErrSSHFxOpUnsupported),
+		srv := sftptest.Start(t,
+			sftptest.WithFailPosixRename(sftp.ErrSSHFxOpUnsupported),
 			withFailPublishRename("/www/index.html"))
 		seedRemoteFile(t, srv, "/www", "index.html"+bakSuffix, "original")
 
@@ -100,7 +101,7 @@ func TestNonAtomicPublishRestoresAParkedBackupBeforeReplacing(t *testing.T) {
 	})
 
 	t.Run("the rename succeeds: the upload is live and the backup is gone", func(t *testing.T) {
-		srv := startTestServer(t, withFailPosixRename(sftp.ErrSSHFxOpUnsupported))
+		srv := sftptest.Start(t, sftptest.WithFailPosixRename(sftp.ErrSSHFxOpUnsupported))
 		seedRemoteFile(t, srv, "/www", "index.html"+bakSuffix, "original")
 
 		local := t.TempDir()

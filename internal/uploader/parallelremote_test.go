@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 func TestRunBoundedEnforcesWorkerLimit(t *testing.T) {
@@ -61,7 +62,7 @@ func TestRunBoundedEnforcesWorkerLimit(t *testing.T) {
 }
 
 func TestCleanScansAndPrunesWideDeepTree(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	remote := map[string]string{
 		"/www/flat.txt":       "stale",
 		"/www/a/b/c.txt":      "stale",
@@ -88,8 +89,7 @@ func TestCleanScansAndPrunesWideDeepTree(t *testing.T) {
 }
 
 func TestParallelDeletesTickWatchdogOnProgress(t *testing.T) {
-	slow := &slowCmd{method: "Remove", delay: 150 * time.Millisecond}
-	srv := startTestServer(t, withSlowCmd(slow))
+	srv := sftptest.Start(t, sftptest.WithSlowCmd("Remove", 150*time.Millisecond))
 	remote := make(map[string]string)
 	for i := 0; i < 8; i++ {
 		remote[fmt.Sprintf("/www/stale-%d.txt", i)] = "stale"
@@ -111,8 +111,8 @@ func TestParallelDeletesTickWatchdogOnProgress(t *testing.T) {
 // fails. The recovery manifest and partial-progress stats must describe the
 // paths that actually disappeared, regardless of completion order.
 func TestSyncParallelDeleteFailureRecordsExactProgress(t *testing.T) {
-	fault := &faultyNthCmd{method: "Remove", failAt: 3}
-	srv := startTestServer(t, withFaultyNthCmd(fault))
+	fault := &sftptest.FaultyNthCmd{Method: "Remove", FailAt: 3}
+	srv := sftptest.Start(t, sftptest.WithFaultyNthCmd(fault))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
@@ -134,8 +134,8 @@ func TestSyncParallelDeleteFailureRecordsExactProgress(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fault.seen.Store(0)
-	fault.enabled.Store(true)
+	fault.Reset()
+	fault.Enabled.Store(true)
 	stats, err := Run(context.Background(), cfg, testLogger{t})
 	if err == nil || !strings.Contains(err.Error(), "injected failure") {
 		t.Fatalf("expected an injected deletion failure, got %v", err)
@@ -161,7 +161,7 @@ func TestSyncParallelDeleteFailureRecordsExactProgress(t *testing.T) {
 	}
 }
 
-func cleanConfig(srv *testServer, local string) *config.Config {
+func cleanConfig(srv *sftptest.Server, local string) *config.Config {
 	cfg := baseConfig(srv)
 	cfg.Concurrency = 4
 	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www", Strategy: config.StrategyClean}}

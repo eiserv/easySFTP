@@ -4,10 +4,10 @@ import (
 	"context"
 	"io/fs"
 	"reflect"
-	"sync/atomic"
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // TestLeafDirs verifies the set of planned directories is reduced to just the
@@ -52,8 +52,8 @@ func TestLeafDirs(t *testing.T) {
 // created implicitly by MkdirAll on the leaves rather than pre-created level by
 // level.
 func TestFreshTreeCreatesEachDirectoryOnce(t *testing.T) {
-	var ops opCounter
-	srv := startTestServer(t, withOpCounter(&ops))
+	var ops sftptest.OpCounter
+	srv := sftptest.Start(t, sftptest.WithOpCounter(&ops))
 
 	local := t.TempDir()
 	// Two leaf directories under a five-level-deep shared trunk.
@@ -71,7 +71,7 @@ func TestFreshTreeCreatesEachDirectoryOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	// /www + a + b + c + d + e, each created exactly once.
-	if got := atomic.LoadInt64(&ops.mkdir); got != 6 {
+	if got := ops.Mkdirs(); got != 6 {
 		t.Errorf("first deploy issued %d Mkdir calls; want 6 (one per directory)", got)
 	}
 	if got := readRemote(t, srv, "/www/a/b/c/e/three.txt"); got != "3" {
@@ -84,11 +84,11 @@ func TestFreshTreeCreatesEachDirectoryOnce(t *testing.T) {
 // path per leaf and creates nothing, instead of stat'ing every ancestor of
 // every file as the old level-by-level setup did.
 func TestExistingTreeConfirmsOnlyLeaves(t *testing.T) {
-	var ops opCounter
-	srv := startTestServer(t, withOpCounter(&ops))
+	var ops sftptest.OpCounter
+	srv := sftptest.Start(t, sftptest.WithOpCounter(&ops))
 
 	// Pre-create the full directory tree so the deploy finds it already present.
-	admin := srv.verifyClient(t)
+	admin := srv.Client(t)
 	for _, d := range []string{"/www/a/b/c/d", "/www/a/b/c/e"} {
 		if err := admin.MkdirAll(d); err != nil {
 			t.Fatal(err)
@@ -105,16 +105,15 @@ func TestExistingTreeConfirmsOnlyLeaves(t *testing.T) {
 	cfg.Concurrency = 1
 	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www"}}
 
-	atomic.StoreInt64(&ops.stat, 0)
-	atomic.StoreInt64(&ops.mkdir, 0)
+	ops.Reset()
 	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
 		t.Fatal(err)
 	}
-	if got := atomic.LoadInt64(&ops.mkdir); got != 0 {
+	if got := ops.Mkdirs(); got != 0 {
 		t.Errorf("deploy created %d directories; want 0 (all already exist)", got)
 	}
 	// One stat per leaf (/www/a/b/c/d and /www/a/b/c/e), not one per ancestor.
-	if got := atomic.LoadInt64(&ops.stat); got != 2 {
+	if got := ops.Stats(); got != 2 {
 		t.Errorf("deploy stat'd %d paths for directory setup; want 2 (one per leaf)", got)
 	}
 }
@@ -123,8 +122,8 @@ func TestExistingTreeConfirmsOnlyLeaves(t *testing.T) {
 // derives its directory set from the (empty) upload list: zero Mkdir and zero
 // directory Stat calls, instead of one round-trip per leaf of the whole plan.
 func TestSyncNoOpIssuesNoDirRoundTrips(t *testing.T) {
-	var ops opCounter
-	srv := startTestServer(t, withOpCounter(&ops))
+	var ops sftptest.OpCounter
+	srv := sftptest.Start(t, sftptest.WithOpCounter(&ops))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
@@ -140,8 +139,7 @@ func TestSyncNoOpIssuesNoDirRoundTrips(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	atomic.StoreInt64(&ops.mkdir, 0)
-	atomic.StoreInt64(&ops.stat, 0)
+	ops.Reset()
 	stats, err := Run(context.Background(), cfg, testLogger{t})
 	if err != nil {
 		t.Fatal(err)
@@ -149,10 +147,10 @@ func TestSyncNoOpIssuesNoDirRoundTrips(t *testing.T) {
 	if stats.FilesUploaded != 0 || stats.FilesSkipped != 3 {
 		t.Fatalf("no-op sync: up=%d skip=%d, want 0/3", stats.FilesUploaded, stats.FilesSkipped)
 	}
-	if got := atomic.LoadInt64(&ops.mkdir); got != 0 {
+	if got := ops.Mkdirs(); got != 0 {
 		t.Errorf("no-op sync issued %d Mkdir calls; want 0", got)
 	}
-	if got := atomic.LoadInt64(&ops.stat); got != 0 {
+	if got := ops.Stats(); got != 0 {
 		t.Errorf("no-op sync issued %d Stat calls; want 0", got)
 	}
 }
@@ -161,8 +159,8 @@ func TestSyncNoOpIssuesNoDirRoundTrips(t *testing.T) {
 // confirms only the directories of the files actually being uploaded, not
 // every leaf of the whole plan.
 func TestSyncPartialChangeTouchesOnlyChangedDirs(t *testing.T) {
-	var ops opCounter
-	srv := startTestServer(t, withOpCounter(&ops))
+	var ops sftptest.OpCounter
+	srv := sftptest.Start(t, sftptest.WithOpCounter(&ops))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
@@ -179,8 +177,7 @@ func TestSyncPartialChangeTouchesOnlyChangedDirs(t *testing.T) {
 	}
 
 	writeTree(t, local, map[string]string{"a/one.txt": "changed"})
-	atomic.StoreInt64(&ops.mkdir, 0)
-	atomic.StoreInt64(&ops.stat, 0)
+	ops.Reset()
 	stats, err := Run(context.Background(), cfg, testLogger{t})
 	if err != nil {
 		t.Fatal(err)
@@ -188,11 +185,11 @@ func TestSyncPartialChangeTouchesOnlyChangedDirs(t *testing.T) {
 	if stats.FilesUploaded != 1 {
 		t.Fatalf("incremental sync uploads: got %d, want 1", stats.FilesUploaded)
 	}
-	if got := atomic.LoadInt64(&ops.mkdir); got != 0 {
+	if got := ops.Mkdirs(); got != 0 {
 		t.Errorf("incremental sync created %d directories; want 0 (all exist)", got)
 	}
 	// MkdirAll confirms just /www/a (the one leaf the changed file needs).
-	if got := atomic.LoadInt64(&ops.stat); got != 1 {
+	if got := ops.Stats(); got != 1 {
 		t.Errorf("incremental sync stat'd %d paths for directory setup; want 1", got)
 	}
 }
@@ -202,8 +199,8 @@ func TestSyncPartialChangeTouchesOnlyChangedDirs(t *testing.T) {
 // them), even when nothing needs uploading. The fake server rejects chmod on
 // directories, so the assertion is on the requests received, not the modes.
 func TestSyncDirModeStillCoversWholePlan(t *testing.T) {
-	rec := &setstatRecorder{}
-	srv := startTestServer(t, withSetstatRecorder(rec))
+	rec := &sftptest.SetstatRecorder{}
+	srv := sftptest.Start(t, sftptest.WithSetstatRecorder(rec))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
@@ -222,22 +219,18 @@ func TestSyncDirModeStillCoversWholePlan(t *testing.T) {
 
 	// Second, no-op sync: dir-mode must still request a chmod on every plan
 	// directory (/www, /www/a, /www/b).
-	rec.mu.Lock()
-	rec.calls = nil
-	rec.mu.Unlock()
+	rec.Reset()
 	if _, err := Run(context.Background(), cfg, testLogger{t}); err != nil {
 		t.Fatal(err)
 	}
 
-	rec.mu.Lock()
-	defer rec.mu.Unlock()
 	got := map[string]bool{}
-	for _, c := range rec.calls {
-		got[c.path] = true
+	for _, c := range rec.Calls() {
+		got[c.Path] = true
 	}
 	for _, want := range []string{"/www", "/www/a", "/www/b"} {
 		if !got[want] {
-			t.Errorf("no-op sync with dir-mode did not chmod %s; requests: %v", want, rec.calls)
+			t.Errorf("no-op sync with dir-mode did not chmod %s; requests: %v", want, rec.Calls())
 		}
 	}
 }

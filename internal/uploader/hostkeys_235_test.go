@@ -7,27 +7,27 @@ import (
 	"net"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // lfLine is the shape 'ssh-keyscan <host> | ssh-keygen -lf -' prints for one
 // key: bits, the SHA256 fingerprint, the host, and the key type in
 // parentheses. The quick start tells users to store exactly this output, so
 // host-key must accept it verbatim (issue #235).
-func lfLine(srv *testServer) string {
+func lfLine(srv *sftptest.Server) string {
 	return fmt.Sprintf("256 %s %s (ED25519)", srv.HostKeySHA256, net.JoinHostPort(srv.Host, strconv.Itoa(srv.Port)))
 }
 
 // runWithHostKey runs one upload with the given host-key lines and returns
 // the run's error, so every accepted/retransmitted shape below is exercised
 // through the same path a user's config takes.
-func runWithHostKey(t *testing.T, srv *testServer, fps []string) error {
+func runWithHostKey(t *testing.T, srv *sftptest.Server, fps []string) error {
 	t.Helper()
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "pinned"})
@@ -44,14 +44,14 @@ func runWithHostKey(t *testing.T, srv *testServer, fps []string) error {
 // turn a bad host-key line into a connect attempt against the server. The
 // accept counter is cumulative across subtests sharing the server, so the
 // check is the delta around this run, not the absolute count.
-func hostKeySetupError(t *testing.T, srv *testServer, fps []string) error {
+func hostKeySetupError(t *testing.T, srv *sftptest.Server, fps []string) error {
 	t.Helper()
-	before := atomic.LoadInt32(&srv.accepted)
+	before := srv.Accepted()
 	err := runWithHostKey(t, srv, fps)
 	if err == nil {
 		t.Fatalf("expected host-key %q to be rejected", strings.Join(fps, "\n"))
 	}
-	if got := atomic.LoadInt32(&srv.accepted) - before; got != 0 {
+	if got := srv.Accepted() - before; got != 0 {
 		t.Fatalf("an invalid host-key line must fail before connecting; the server accepted %d connection(s)", got)
 	}
 	return err
@@ -61,7 +61,7 @@ func hostKeySetupError(t *testing.T, srv *testServer, fps []string) error {
 // one: pinning the shape and asserting the error class keeps a future
 // refactor from turning a bad line into a retryable connect error.
 func TestHostKeyInvalidLineIsPermanentError(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	err := hostKeySetupError(t, srv, []string{"garbage"})
 	if !strings.Contains(err.Error(), "host-key must be a SHA256 fingerprint") {
 		t.Fatalf("expected the SHA256 format error, got %v", err)
@@ -73,7 +73,7 @@ func TestHostKeyInvalidLineIsPermanentError(t *testing.T) {
 }
 
 func TestHostKeyAcceptsSshKeygenLfOutput(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
 	t.Run("the documented quick-start command's output, verbatim", func(t *testing.T) {
 		if err := runWithHostKey(t, srv, []string{lfLine(srv)}); err != nil {
@@ -105,7 +105,7 @@ func TestHostKeyAcceptsSshKeygenLfOutput(t *testing.T) {
 	})
 }
 func TestHostKeyRejectsWithGuidance(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	addr := net.JoinHostPort(srv.Host, strconv.Itoa(srv.Port))
 	keyLine := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(srv.HostPubKey)))
 
@@ -174,7 +174,7 @@ func TestHostKeyRejectsWithGuidance(t *testing.T) {
 // connection.proxy.* names; the proxy hop must accept -lf output too, and a
 // bad line there must name the proxy option, not the primary one.
 func TestProxyHostKeyAcceptsLfOutputAndNamesItsOptions(t *testing.T) {
-	target := startTestServer(t)
+	target := sftptest.Start(t)
 	jump := startTestJumpServer(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "x"})
@@ -185,8 +185,8 @@ func TestProxyHostKeyAcceptsLfOutputAndNamesItsOptions(t *testing.T) {
 	cfg.Proxy = &config.Proxy{
 		Server:              jump.Host,
 		Port:                jump.Port,
-		Username:            testUser,
-		Password:            testPassword,
+		Username:            sftptest.User,
+		Password:            sftptest.Password,
 		HostKeyFingerprints: []string{jumpLf},
 	}
 	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www"}}

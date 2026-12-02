@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // TestSafeJoinConfinesRemoteSuppliedPaths pins the helper every remote-derived
@@ -77,7 +78,7 @@ func TestSafeJoinConfinesRemoteSuppliedPaths(t *testing.T) {
 // account can reach. The run must upload as normal and leave the named file
 // alone.
 func TestSyncIgnoresManifestEntriesOutsideTheDeployment(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "hello"})
 
@@ -118,7 +119,7 @@ func TestSyncIgnoresManifestEntriesOutsideTheDeployment(t *testing.T) {
 // the other kind of remote-supplied name: what a server answers a directory
 // listing with during the clean-mode scan.
 func TestCleanIgnoresListingEntriesOutsideTheDirectory(t *testing.T) {
-	srv := startTestServer(t, withLyingList("/www", "sub/..", true))
+	srv := sftptest.Start(t, sftptest.WithLyingList("/www", "sub/..", true))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "new"})
 
@@ -148,7 +149,7 @@ func TestCleanIgnoresListingEntriesOutsideTheDirectory(t *testing.T) {
 // its size is not this run's to trust. Over the cap it degrades to a first
 // sync, exactly like an unreadable one.
 func TestReadManifestRefusesOversizeManifest(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	prev := maxManifestBytes
 	maxManifestBytes = 512
 	t.Cleanup(func() { maxManifestBytes = prev })
@@ -165,7 +166,7 @@ func TestReadManifestRefusesOversizeManifest(t *testing.T) {
 	seedRemoteFile(t, srv, "/www", manifestName, b.String())
 
 	log := &recordingLogger{testLogger: testLogger{t}}
-	got, err := readManifest(srv.verifyClient(t), "/www", manifestName, log)
+	got, err := readManifest(srv.Client(t), "/www", manifestName, log)
 	if err != nil {
 		t.Fatalf("readManifest returned error %v, want nil", err)
 	}
