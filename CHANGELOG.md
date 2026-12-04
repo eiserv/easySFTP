@@ -5,6 +5,33 @@ New entries are generated automatically by [Release Please](https://github.com/g
 from [Conventional Commits](https://www.conventionalcommits.org/); this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.9.0](https://github.com/eiserv/easySFTP/compare/v3.8.7...v3.9.0) (2026-12-04)
+
+
+### Features
+
+* make pkg/gha and pkg/sftptest importable, add a remoteFS seam ([#367](https://github.com/eiserv/easySFTP/issues/367)) ([11a14d5](https://github.com/eiserv/easySFTP/commit/11a14d557f567c21cc7d1875dd8c0552a54966ed))
+
+
+### Bug Fixes
+
+* **action:** turn off the source build's setup-go cache, document its PATH effect ([#364](https://github.com/eiserv/easySFTP/issues/364)) ([40cdf40](https://github.com/eiserv/easySFTP/commit/40cdf407157c007905739479ba0911f283f6c3fe)), closes [#353](https://github.com/eiserv/easySFTP/issues/353)
+* **autotune:** refit the upload chain count to the post-pipelining sweeps ([#368](https://github.com/eiserv/easySFTP/issues/368)) ([d84c808](https://github.com/eiserv/easySFTP/commit/d84c8083c08ebc482b44d443976f317f8621d1dd))
+* **config:** bound a pinned advanced.request_concurrency at 256 ([#362](https://github.com/eiserv/easySFTP/issues/362)) ([c5676c8](https://github.com/eiserv/easySFTP/commit/c5676c84404fa3fec4f50022b24264e3c5321702)), closes [#357](https://github.com/eiserv/easySFTP/issues/357)
+* **config:** keep the end of each inline exclude line for the matcher ([#360](https://github.com/eiserv/easySFTP/issues/360)) ([9d4b9aa](https://github.com/eiserv/easySFTP/commit/9d4b9aa417ab9c6c2a83de7f8853e569fdc5f309)), closes [#355](https://github.com/eiserv/easySFTP/issues/355)
+* refuse multi-line exclude entries, keep dry runs out of the auto cache ([#363](https://github.com/eiserv/easySFTP/issues/363)) ([b4d8b35](https://github.com/eiserv/easySFTP/commit/b4d8b3577fd50a2039b89496e8ba307c293e5ce8)), closes [#358](https://github.com/eiserv/easySFTP/issues/358)
+* **uploader:** prune the old directory of a case-only rename under sync ([#359](https://github.com/eiserv/easySFTP/issues/359)) ([a64a2f0](https://github.com/eiserv/easySFTP/commit/a64a2f0e4567596ce589657221371f9d5081580d)), closes [#352](https://github.com/eiserv/easySFTP/issues/352)
+
+
+### Performance
+
+* **uploader:** skip the stale-temp sweep under clean ([#361](https://github.com/eiserv/easySFTP/issues/361)) ([bab558c](https://github.com/eiserv/easySFTP/commit/bab558c22c7767eb7bf167089520ef8bb3ad5c0e)), closes [#356](https://github.com/eiserv/easySFTP/issues/356)
+
+
+### Documentation
+
+* **benchmarks:** redraw the analysis gallery from the v3.8.7 sweep and release ([#369](https://github.com/eiserv/easySFTP/issues/369)) ([5e81c26](https://github.com/eiserv/easySFTP/commit/5e81c2616465f6b1e8582508169915da4f38f755))
+
 ## [3.8.7](https://github.com/eiserv/easySFTP/compare/v3.8.6...v3.8.7) (2026-12-01)
 
 
