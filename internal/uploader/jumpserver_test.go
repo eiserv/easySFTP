@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -39,7 +40,7 @@ func startTestJumpServer(t *testing.T) *testJumpServer {
 
 	sshConfig := &ssh.ServerConfig{
 		PasswordCallback: func(conn ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
-			if conn.User() == testUser && string(password) == testPassword {
+			if conn.User() == sftptest.User && string(password) == sftptest.Password {
 				return nil, nil
 			}
 			return nil, errors.New("access denied")

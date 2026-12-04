@@ -25,10 +25,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eiserv/easySFTP/internal/benchmark"
-	"github.com/eiserv/easySFTP/internal/benchmark/link"
-	"github.com/eiserv/easySFTP/internal/benchmark/runner"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/link"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/runner"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // Options is everything a run needs, already validated. The command that builds

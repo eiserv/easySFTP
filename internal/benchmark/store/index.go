@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eiserv/easySFTP/internal/benchmark"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // stored is one entry on disk, decoded once so the index and trend.csv can both

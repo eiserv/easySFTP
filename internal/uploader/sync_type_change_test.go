@@ -5,7 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // TestSyncReplacesAFileWithADirectory pins the file-to-directory type change:
@@ -16,7 +17,7 @@ import (
 // fails on MkdirAll over the file and every retry fails identically
 // (issue #280).
 func TestSyncReplacesAFileWithADirectory(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	fileVersion := t.TempDir()
 	writeTree(t, fileVersion, map[string]string{"index.html": "home", "about": "about page"})
 	dirVersion := t.TempDir()
@@ -63,7 +64,7 @@ func TestSyncReplacesAFileWithADirectory(t *testing.T) {
 // directory is removed so the rename does not meet "is a directory" (issue
 // #280).
 func TestSyncReplacesADirectoryWithAFile(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	dirVersion := t.TempDir()
 	writeTree(t, dirVersion, map[string]string{"index.html": "home", "about/index.html": "about page"})
 	fileVersion := t.TempDir()
@@ -106,7 +107,7 @@ func TestSyncReplacesADirectoryWithAFile(t *testing.T) {
 // is in the way and what to do, instead of the bare "is a directory" from
 // the rename.
 func TestSyncRefusesAFileOverAnUnmanagedDirectory(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	dirVersion := t.TempDir()
 	writeTree(t, dirVersion, map[string]string{"index.html": "home", "about/index.html": "about page"})
 	fileVersion := t.TempDir()
@@ -123,7 +124,7 @@ func TestSyncRefusesAFileOverAnUnmanagedDirectory(t *testing.T) {
 	// deployment never uploaded. The stale manifest entry for the owned
 	// page still goes, but the unmanaged one must block the type change
 	// rather than be deleted to make room.
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	f, err := client.Create("/site/about/unmanaged.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +159,7 @@ func TestSyncRefusesAFileOverAnUnmanagedDirectory(t *testing.T) {
 // spent budget refuses the type change with the reason instead of letting
 // the upload fail on the un-removed directory with a bare rename error.
 func TestSyncTypeChangeRespectsMaxDeletes(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	dirVersion := t.TempDir()
 	writeTree(t, dirVersion, map[string]string{"index.html": "home", "about/index.html": "about page"})
 	fileVersion := t.TempDir()
@@ -196,7 +197,7 @@ func TestSyncTypeChangeRespectsMaxDeletes(t *testing.T) {
 // files at two levels of one chain ("about" and "about/team") must lose
 // both when the plan puts files below them, not just the deepest one.
 func TestSyncClearsTwoStaleFilesInOneChain(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home", "about/team/index.html": "team"})
 
@@ -246,7 +247,7 @@ func TestSyncClearsTwoStaleFilesInOneChain(t *testing.T) {
 // the normal sweep, after the upload, keeping the upload-first order that
 // leaves the old site serving until the new files are in place.
 func TestSyncPrepassDoesNotTouchDisjointStaleFiles(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home", "about/index.html": "about page"})
 
@@ -285,7 +286,7 @@ func TestSyncPrepassDoesNotTouchDisjointStaleFiles(t *testing.T) {
 // keep.html in its ReadDir, and aborted a valid deploy with the
 // unmanaged-entries error -- a file the plan never asked to remove.
 func TestSyncFileToDirectoryKeepsRetainedSiblings(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	fileVersion := t.TempDir()
 	writeTree(t, fileVersion, map[string]string{"index.html": "home", "docs/about": "about page", "docs/keep.html": "kept"})
 	dirVersion := t.TempDir()
@@ -338,8 +339,8 @@ func TestSyncFileToDirectoryKeepsRetainedSiblings(t *testing.T) {
 func TestSyncRetriesAnInterruptedDirectoryToFileChange(t *testing.T) {
 	// The rmdir of /www/about fails once: the interrupted run's state is
 	// exactly what a server-side rmdir refusal or a crashed run leaves.
-	fault := &faultyPathCmd{method: "Rmdir", path: "/www/about"}
-	srv := startTestServer(t, withFaultyPath(fault))
+	fault := &sftptest.FaultyPathCmd{Method: "Rmdir", Path: "/www/about"}
+	srv := sftptest.Start(t, sftptest.WithFaultyPath(fault))
 
 	dirVersion := t.TempDir()
 	writeTree(t, dirVersion, map[string]string{"index.html": "home", "about/index.html": "about page"})
@@ -353,7 +354,7 @@ func TestSyncRetriesAnInterruptedDirectoryToFileChange(t *testing.T) {
 
 	// The type-change run fails at the injected rmdir, after the colliding
 	// page was already deleted.
-	fault.enabled.Store(true)
+	fault.Enabled.Store(true)
 	cfg = syncConfig(srv, fileVersion)
 	_, runErr := Run(context.Background(), cfg, testLogger{t})
 	if runErr == nil {
@@ -376,7 +377,7 @@ func TestSyncRetriesAnInterruptedDirectoryToFileChange(t *testing.T) {
 	// The retry: same config, no injected failure. The retained entry
 	// re-enters the pre-pass (already-gone counts as deleted), the prune
 	// removes the leftover directory, and the change completes.
-	fault.enabled.Store(false)
+	fault.Enabled.Store(false)
 	stats, err := Run(context.Background(), cfg, testLogger{t})
 	if err != nil {
 		t.Fatalf("the retry must complete the interrupted type change, got: %v", err)

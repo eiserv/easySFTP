@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // benchmarksDir is the repository's own stored results, used here as fixtures.

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autotune"
-	"github.com/eiserv/easySFTP/internal/benchmark/scenario"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/scenario"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // This file is the acceptance test issue #209 asks for: replay the policy over

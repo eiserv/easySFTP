@@ -7,7 +7,8 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // countRetryWarnings counts the per-file retry warnings a run logged, i.e. how
@@ -29,7 +30,7 @@ func countRetryWarnings(log *recordingLogger) int {
 // fail after the first one, without spending any backoff, and must say why it
 // did not retry.
 func TestPermanentServerStatusIsNotRetried(t *testing.T) {
-	srv := startTestServer(t, withStatusOnPut("/www/a.txt", sftp.ErrSSHFxOpUnsupported))
+	srv := sftptest.Start(t, sftptest.WithStatusOnPut("/www/a.txt", sftp.ErrSSHFxOpUnsupported))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a"})
@@ -63,7 +64,7 @@ func TestPermanentServerStatusIsNotRetried(t *testing.T) {
 // would trade a slow doomed deploy for a fast broken one, which is the worse
 // mistake (see isPermanentStatus).
 func TestAmbiguousServerStatusStillRetries(t *testing.T) {
-	srv := startTestServer(t, withStatusOnPut("/www/a.txt", sftp.ErrSSHFxFailure))
+	srv := sftptest.Start(t, sftptest.WithStatusOnPut("/www/a.txt", sftp.ErrSSHFxFailure))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a"})

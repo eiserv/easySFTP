@@ -36,7 +36,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/linkprobe"
+	"github.com/eiserv/easySFTP/v3/internal/linkprobe"
 )
 
 func main() {

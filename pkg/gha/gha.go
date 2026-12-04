@@ -1,5 +1,27 @@
-// Package gha provides helpers for GitHub Actions workflow commands,
-// step outputs and job summaries.
+// Package gha writes GitHub Actions workflow commands, step outputs and job
+// summaries from Go.
+//
+// Every Go program that runs as an action needs these, and the escaping is
+// easy to get wrong. This package gets three things right:
+//
+//   - Warningf, Errorf and Group percent-encode their payload ("%", CR and
+//     LF), so a message can neither end its annotation early nor start a new
+//     workflow command.
+//   - Infof prints plain text but folds line breaks into spaces, so a value
+//     interpolated into a log line (a file name may legally contain a newline
+//     on Linux) can never begin a forged "::error::" or "::add-mask::" line.
+//   - SetOutput writes $GITHUB_OUTPUT with the heredoc syntax and a delimiter
+//     drawn from crypto/rand (drawn again if the value happens to contain
+//     it), so any value, "%" and newlines included, round-trips exactly.
+//
+// Outside GitHub Actions, where GITHUB_OUTPUT and GITHUB_STEP_SUMMARY are
+// unset, SetOutput and AppendSummary do nothing and the log functions print to
+// stdout, so a program using the package runs unchanged on a workstation.
+//
+// The package depends on the standard library only. It is part of the
+// easySFTP module and is versioned with it:
+//
+//	go get github.com/eiserv/easySFTP/v3/pkg/gha
 package gha
 
 import (

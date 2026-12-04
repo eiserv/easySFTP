@@ -10,10 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/pkg/sftp"
-
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // deleteRemoteFiles removes paths through a bounded worker pool. The returned
@@ -37,7 +35,7 @@ func deleteRemoteFiles(ctx context.Context, cfg *config.Config, sess *session, p
 		if cfg.LogPerFile() {
 			log.Infof("delete %s", remotePath)
 		}
-		err := sess.do(groupCtx, watch, func(client *sftp.Client) error {
+		err := sess.do(groupCtx, watch, func(client remoteFS) error {
 			// Already-gone counts as deleted: a retried delete may have
 			// landed before the connection died, and sync deletes what its
 			// manifest recorded, which someone may have removed on the server
@@ -117,7 +115,7 @@ func removeRemoteDirs(ctx context.Context, cfg *config.Config, sess *session, wa
 			if budget != nil && !budget.take() {
 				return nil
 			}
-			err := sess.do(groupCtx, watch, func(client *sftp.Client) error {
+			err := sess.do(groupCtx, watch, func(client remoteFS) error {
 				done := metrics.Op("sftp_rmdir")
 				err := client.RemoveDirectory(dir)
 				done(err)

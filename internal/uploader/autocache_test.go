@@ -6,13 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/autocache"
-	"github.com/eiserv/easySFTP/internal/autotune"
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/autocache"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // readCache loads the cache file a run left behind and fails the test if there
@@ -41,7 +41,7 @@ func readCache(t *testing.T, path string) autocache.Record {
 // against a real server would build on: the record exists, it describes this
 // target and this deploy, and it carries the link the probe measured.
 func TestAutoCacheRecordsWhatARunMeasured(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 40)
 	path := filepath.Join(t.TempDir(), "cache", "auto.json")
@@ -81,13 +81,13 @@ func TestAutoCacheRecordsWhatARunMeasured(t *testing.T) {
 // waitLiveDrained blocks until the test server reports no live connections,
 // which is the state a concurrent-connection limit has to see before a second
 // run can be welcome again.
-func waitLiveDrained(t *testing.T, srv *testServer) {
+func waitLiveDrained(t *testing.T, srv *sftptest.Server) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
-	for atomic.LoadInt32(&srv.liveCount) != 0 && time.Now().Before(deadline) {
+	for srv.LiveConns() != 0 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	if n := atomic.LoadInt32(&srv.liveCount); n != 0 {
+	if n := srv.LiveConns(); n != 0 {
 		t.Fatalf("%d connection(s) never drained; a concurrent limit would refuse the next run", n)
 	}
 }
@@ -104,10 +104,10 @@ func waitLiveDrained(t *testing.T, srv *testServer) {
 // (advanced.connections is at auto), and a real deployment only earns one when
 // the bytes are worth a handshake, so the files are big enough that the plan's
 // arithmetic says "wide" on any link an in-process server can measure.
-// withMaxLiveConns, not withMaxConns: a per-account limit is concurrent, and a
+// WithMaxLiveConns, not WithMaxConns: a per-account limit is concurrent, and a
 // second run has to be welcome once the first has closed its connections.
 func TestAutoCacheRecordsTheCeilingTheServerActuallyGave(t *testing.T) {
-	srv := startTestServer(t, withMaxLiveConns(2))
+	srv := sftptest.Start(t, sftptest.WithMaxLiveConns(2))
 	local := t.TempDir()
 	// Big files, so the plan wants a pool wider than the server allows
 	// whatever the in-process link measures: the throughput term of
@@ -173,7 +173,7 @@ func TestAutoCacheRecordsTheCeilingTheServerActuallyGave(t *testing.T) {
 // TestAutoCacheIsOffWithoutAPath: the default is no cache at all, and a run
 // without one must not create files anywhere.
 func TestAutoCacheIsOffWithoutAPath(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 4)
 	dir := t.TempDir()
@@ -197,7 +197,7 @@ func TestAutoCacheIsOffWithoutAPath(t *testing.T) {
 // that could fail a deploy would be a bad trade at any hit rate. A broken file
 // costs one warning and is replaced by what this run learned.
 func TestAutoCacheSurvivesAnUnreadableFile(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 4)
 	path := filepath.Join(t.TempDir(), "auto.json")
@@ -260,7 +260,7 @@ func TestAutoCacheSeedsThePolicy(t *testing.T) {
 // derive for itself. It bounds the plan and the runtime controller alike,
 // because both go through the same clamp.
 func TestAutoCacheCeilingBoundsThePool(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	cfg := autoConfig(srv)
 	tune := newTuning(cfg)
 	tune.setLink(autotune.Link{RTT: 13 * time.Millisecond, Handshake: 360 * time.Millisecond})
@@ -399,7 +399,7 @@ func hasLine(lines []string, substr string) bool {
 // real run wrote and moving only its round-trip time, so everything else about
 // it still matches exactly.
 func TestAutoCacheRejectsARecordFromADifferentLink(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 40)
 	path := filepath.Join(t.TempDir(), "auto.json")
@@ -477,7 +477,7 @@ func TestAutoCacheConfirmSaysWhatItDid(t *testing.T) {
 // preview shows the decision the real run takes) but leaves the file exactly
 // as it found it: absent before the first real run, byte for byte after it.
 func TestAutoCacheDryRunWritesNothing(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 40)
 	path := filepath.Join(t.TempDir(), "cache", "auto.json")

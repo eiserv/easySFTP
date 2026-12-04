@@ -5,7 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // countInfos returns how many recorded info lines contain substr.
@@ -22,7 +23,7 @@ func countInfos(log *recordingLogger, substr string) int {
 }
 
 func TestNormalSuppressesPerFileLines(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1", "b.txt": "2"})
 
@@ -52,7 +53,7 @@ func TestNormalSuppressesPerFileLines(t *testing.T) {
 }
 
 func TestNormalDryRunStillLogsThePlan(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1"})
 
@@ -70,7 +71,7 @@ func TestNormalDryRunStillLogsThePlan(t *testing.T) {
 }
 
 func TestVerboseLogsPerFileLines(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "x", "debug.log": "y"})
 
@@ -92,7 +93,7 @@ func TestVerboseLogsPerFileLines(t *testing.T) {
 }
 
 func TestDebugExplainsExcludeDecisions(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "x", "debug.log": "y"})
 

@@ -53,6 +53,7 @@ with `allow-any-host-key: true`, but that allows man-in-the-middle attacks.)
 - [Security](#security)
 - [Documentation](#documentation)
 - [Versioning](#versioning)
+- [Go packages](#go-packages)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -261,6 +262,23 @@ development refs (`@main`, other commit SHAs, local `uses: ./`) build the
 checked-out source with `CGO_ENABLED=0`, `-trimpath`, and stripped symbols.
 Releases and the changelog remain managed by Release Please and Conventional
 Commits. See [docs/RELEASING.md](docs/RELEASING.md).
+
+## Go packages
+
+Two pieces of this repository are useful outside it, so they live under
+[`pkg/`](pkg) and are versioned with the action:
+
+| Package | What it is |
+|---|---|
+| [`pkg/gha`](pkg/gha) | GitHub Actions workflow commands, step outputs and job summaries with the escaping done right: annotations percent-encoded, log lines unable to forge a workflow command, `$GITHUB_OUTPUT` written with a random heredoc delimiter. Standard library only. |
+| [`pkg/sftptest`](pkg/sftptest) | An in-process SSH/SFTP server for tests, with fault injection: dropped, stalled, refused and hung connections, servers without posix-rename or with coarse status codes, case-insensitive filesystems, and recorders for what a client asked for. |
+
+```sh
+go get github.com/eiserv/easySFTP/v3/pkg/gha
+go get github.com/eiserv/easySFTP/v3/pkg/sftptest
+```
+
+Everything else is under `internal/` and free to change between releases.
 
 ## Contributing
 

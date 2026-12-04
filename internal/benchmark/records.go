@@ -8,7 +8,7 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // The records below are exactly what the measuring scripts already append to

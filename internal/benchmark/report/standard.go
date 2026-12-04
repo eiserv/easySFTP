@@ -1,8 +1,8 @@
 package report
 
 import (
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // Standard is what the summary of a standard run needs beyond the measurement

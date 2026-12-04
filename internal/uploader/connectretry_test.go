@@ -3,14 +3,14 @@ package uploader
 import (
 	"context"
 	"strings"
-	"sync/atomic"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 func TestInitialConnectRetriesTransientFailure(t *testing.T) {
-	srv := startTestServer(t, withRefuseFirstConns(2))
+	srv := sftptest.Start(t, sftptest.WithRefuseFirstConns(2))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "hi"})
 
@@ -38,7 +38,7 @@ func TestInitialConnectRetriesTransientFailure(t *testing.T) {
 }
 
 func TestInitialConnectGivesUpAfterRetryBudget(t *testing.T) {
-	srv := startTestServer(t, withRefuseFirstConns(100))
+	srv := sftptest.Start(t, sftptest.WithRefuseFirstConns(100))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "hi"})
 
@@ -49,13 +49,13 @@ func TestInitialConnectGivesUpAfterRetryBudget(t *testing.T) {
 	if _, err := Run(context.Background(), cfg, testLogger{t}); err == nil {
 		t.Fatal("expected the run to fail once the retry budget is spent")
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != 2 {
+	if got := srv.Accepted(); got != 2 {
 		t.Errorf("expected 2 connection attempts (1 + 1 retry), got %d", got)
 	}
 }
 
 func TestAuthFailureIsNotRetried(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "hi"})
 
@@ -68,13 +68,13 @@ func TestAuthFailureIsNotRetried(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "unable to authenticate") {
 		t.Fatalf("expected an authentication error, got %v", err)
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != 1 {
+	if got := srv.Accepted(); got != 1 {
 		t.Errorf("auth failure must not be retried; got %d connection attempts", got)
 	}
 }
 
 func TestHostKeyMismatchIsNotRetried(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "hi"})
 
@@ -87,7 +87,7 @@ func TestHostKeyMismatchIsNotRetried(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "host key mismatch") {
 		t.Fatalf("expected a host key mismatch error, got %v", err)
 	}
-	if got := atomic.LoadInt32(&srv.accepted); got != 1 {
+	if got := srv.Accepted(); got != 1 {
 		t.Errorf("host key mismatch must not be retried; got %d connection attempts", got)
 	}
 }

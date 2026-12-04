@@ -12,7 +12,8 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 func TestIsConnError(t *testing.T) {
@@ -45,7 +46,7 @@ func TestIsConnError(t *testing.T) {
 func TestReconnectResumesAfterMidRunDrop(t *testing.T) {
 	// The first connection dies once ~200 KiB have flowed; the redial gets a
 	// clean connection.
-	srv := startTestServer(t, withDropFirstConnAfter(200*1024))
+	srv := sftptest.Start(t, sftptest.WithDropFirstConnAfter(200*1024))
 
 	local := t.TempDir()
 	files := map[string]string{}
@@ -98,7 +99,7 @@ func TestReconnectResumesAfterMidRunDrop(t *testing.T) {
 // bounds the redials and the run fails instead of looping forever.
 func TestReconnectBudgetBoundsRedials(t *testing.T) {
 	// Every connection dies after 64 KiB; a 1 MiB file can never finish.
-	srv := startTestServer(t, withDropAfter(64*1024))
+	srv := sftptest.Start(t, sftptest.WithDropAfter(64*1024))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"big.bin": strings.Repeat("x", 1<<20)})
@@ -134,7 +135,7 @@ func TestReconnectBudgetBoundsRedials(t *testing.T) {
 // Retries=0 disables reconnects along with per-file retries: a dropped
 // connection fails the run on the first error, as before.
 func TestReconnectDisabledWithZeroRetries(t *testing.T) {
-	srv := startTestServer(t, withDropFirstConnAfter(64*1024))
+	srv := sftptest.Start(t, sftptest.WithDropFirstConnAfter(64*1024))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"big.bin": strings.Repeat("x", 1<<20)})

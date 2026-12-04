@@ -11,13 +11,14 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // TestAtomicReplaceLeavesNoTempFile verifies a successful upload swaps the file
 // into place and leaves no temporary sibling behind.
 func TestAtomicReplaceLeavesNoTempFile(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
 	// Pre-existing live file that the upload must replace.
 	seedRemoteFile(t, srv, "/www", "index.html", "old")
@@ -43,7 +44,7 @@ func TestAtomicReplaceLeavesNoTempFile(t *testing.T) {
 // fails, the run errors, the temporary file is removed, and the live file is
 // left untouched (never replaced by a half-swapped upload).
 func TestRenameFailureCleansUpAndKeepsOriginal(t *testing.T) {
-	srv := startTestServer(t, withFailRename())
+	srv := sftptest.Start(t, sftptest.WithFailRename())
 	seedRemoteFile(t, srv, "/www", "index.html", "original")
 
 	local := t.TempDir()
@@ -66,9 +67,9 @@ func TestRenameFailureCleansUpAndKeepsOriginal(t *testing.T) {
 
 // seedRemoteFile writes content to a remote path (creating its directory),
 // standing in for a file an earlier deploy left on the server.
-func seedRemoteFile(t *testing.T, srv *testServer, dir, name, content string) {
+func seedRemoteFile(t *testing.T, srv *sftptest.Server, dir, name, content string) {
 	t.Helper()
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -101,9 +102,9 @@ func TestPosixRenameUnsupportedFallsBack(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			if c.unannounce {
-				unadvertisePosixRename(t)
+				sftptest.UnadvertisePosixRename(t)
 			}
-			srv := startTestServer(t, withFailPosixRename(c.code))
+			srv := sftptest.Start(t, sftptest.WithFailPosixRename(c.code))
 			seedRemoteFile(t, srv, "/www", "index.html", "old")
 
 			local := t.TempDir()
@@ -133,7 +134,7 @@ func TestPosixRenameUnsupportedFallsBack(t *testing.T) {
 // (SSH_FX_PERMISSION_DENIED is unambiguous, and the client library rewrites it
 // into os.ErrPermission before renameReplace ever sees a status).
 func TestPosixRenameRefusalIsNotOverridden(t *testing.T) {
-	srv := startTestServer(t, withFailPosixRename(sftp.ErrSSHFxFailure))
+	srv := sftptest.Start(t, sftptest.WithFailPosixRename(sftp.ErrSSHFxFailure))
 	seedRemoteFile(t, srv, "/www", "index.html", "original")
 
 	local := t.TempDir()
@@ -200,7 +201,7 @@ func TestPosixRenameUnsupportedClassification(t *testing.T) {
 // correctly: the temp path used while streaming "app.js" must not collide
 // with the real target path of the other file (issue #42).
 func TestTempNameCollisionAvoided(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
@@ -226,7 +227,7 @@ func TestTempNameCollisionAvoided(t *testing.T) {
 // TestConnectionDropFailsCleanly verifies that a mid-transfer connection drop
 // surfaces as an error instead of hanging or being reported as success.
 func TestConnectionDropFailsCleanly(t *testing.T) {
-	srv := startTestServer(t, withDropAfter(64*1024))
+	srv := sftptest.Start(t, sftptest.WithDropAfter(64*1024))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"big.bin": strings.Repeat("x", 4*1024*1024)})
@@ -244,9 +245,9 @@ func TestConnectionDropFailsCleanly(t *testing.T) {
 // TestFailedBatchReturnsPartialStats verifies successful files in a batch are
 // still reported when a later file fails.
 func TestFailedBatchReturnsPartialStats(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www/z.txt"); err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +275,7 @@ func TestFailedBatchReturnsPartialStats(t *testing.T) {
 // TestAbortedDeploymentStops verifies that a cancelled context aborts the
 // deployment with the context error and uploads nothing.
 func TestAbortedDeploymentStops(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a", "b/c.txt": "c"})
@@ -343,8 +344,8 @@ func TestIsRetryable(t *testing.T) {
 // this path exists for: a full filesystem, a quota, a permission change, a
 // dropped connection, another process taking the name (issue #242).
 func TestNonAtomicPublishKeepsTheLiveFileWhenTheRenameFails(t *testing.T) {
-	srv := startTestServer(t,
-		withFailPosixRename(sftp.ErrSSHFxOpUnsupported),
+	srv := sftptest.Start(t,
+		sftptest.WithFailPosixRename(sftp.ErrSSHFxOpUnsupported),
 		withFailPublishRename("/www/index.html"))
 	seedRemoteFile(t, srv, "/www", "index.html", "original")
 
@@ -373,15 +374,15 @@ func TestNonAtomicPublishKeepsTheLiveFileWhenTheRenameFails(t *testing.T) {
 func TestNonAtomicPublishOfANewFile(t *testing.T) {
 	cases := []struct {
 		name string
-		opts []serverOption
+		opts []sftptest.Option
 	}{
-		{"server reports a missing file", []serverOption{withFailPosixRename(sftp.ErrSSHFxOpUnsupported)}},
-		{"server answers absence generically", []serverOption{withCoarseStatus(sftp.ErrSSHFxFailure), withFailPosixRename(sftp.ErrSSHFxOpUnsupported)}},
+		{"server reports a missing file", []sftptest.Option{sftptest.WithFailPosixRename(sftp.ErrSSHFxOpUnsupported)}},
+		{"server answers absence generically", []sftptest.Option{sftptest.WithCoarseStatus(sftp.ErrSSHFxFailure), sftptest.WithFailPosixRename(sftp.ErrSSHFxOpUnsupported)}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := startTestServer(t, tc.opts...)
+			srv := sftptest.Start(t, tc.opts...)
 			local := t.TempDir()
 			writeTree(t, local, map[string]string{"index.html": "fresh"})
 

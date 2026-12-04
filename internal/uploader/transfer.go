@@ -16,8 +16,8 @@ import (
 	"github.com/pkg/sftp"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // tmpSuffix is appended to the remote path while a file is still uploading.
@@ -262,7 +262,7 @@ func requestedMode(cfg *config.Config, f fileItem) fs.FileMode {
 // temporary sibling and, only once that fully succeeds, renames it over the
 // target. Any failure removes the temporary file so a broken or partial upload
 // never replaces the live file and no debris is left behind.
-func uploadFile(ctx context.Context, env *transferEnv, f fileItem, index int, mode fs.FileMode, client *sftp.Client) (int64, error) {
+func uploadFile(ctx context.Context, env *transferEnv, f fileItem, index int, mode fs.FileMode, client remoteFS) (int64, error) {
 	watch, log := env.watch, env.log
 	// Active per attempt (not around the whole retry loop) so retry backoff
 	// sleeps do not count as transfer silence.
@@ -362,7 +362,7 @@ const posixRenameExt = "posix-rename@openssh.com"
 // renameReplace atomically moves tmp onto final. It prefers the
 // posix-rename@openssh.com extension (a true atomic overwrite) and falls back
 // to renameReplaceViaBackup for servers that do not support it.
-func renameReplace(client *sftp.Client, tmp, final string) error {
+func renameReplace(client remoteFS, tmp, final string) error {
 	err := client.PosixRename(tmp, final)
 	if err == nil {
 		return nil
@@ -393,7 +393,7 @@ func renameReplace(client *sftp.Client, tmp, final string) error {
 // the backup. The window where final is missing shrinks to a single rename,
 // and a failure at any step leaves the original content reachable. See
 // issue #242.
-func renameReplaceViaBackup(client *sftp.Client, tmp, final string) error {
+func renameReplaceViaBackup(client remoteFS, tmp, final string) error {
 	backup := final + bakSuffix
 
 	// A backup an interrupted run left behind would make the park below fail
@@ -460,7 +460,7 @@ func renameReplaceViaBackup(client *sftp.Client, tmp, final string) error {
 // where it is and is returned; nothing here ever deletes a backup whose final
 // is missing. Connection-class errors are returned as they are, so a caller
 // inside sess.do redials.
-func settleLeftoverBackup(client *sftp.Client, final, backup string, watch *stallWatchdog) (restored bool, err error) {
+func settleLeftoverBackup(client remoteFS, final, backup string, watch *stallWatchdog) (restored bool, err error) {
 	if gone, err := remoteAbsent(client, backup, watch); err != nil || gone {
 		return false, err
 	}
@@ -524,7 +524,7 @@ func posixRenameUnsupported(err error, announced bool) bool {
 // stale-temp sweep covers the case where there is no next attempt, so the
 // warning would only report a non-problem, once per in-flight worker, right
 // before the line that matters.
-func cleanupTmp(client *sftp.Client, tmpPath string, log Logger) {
+func cleanupTmp(client remoteFS, tmpPath string, log Logger) {
 	if err := client.Remove(tmpPath); err != nil && !errors.Is(err, os.ErrNotExist) && !isConnError(err) {
 		log.Warningf("could not remove temporary file %s: %v", tmpPath, err)
 	}
@@ -639,7 +639,7 @@ func sweepStaleTemps(ctx context.Context, sess *session, watch *stallWatchdog, b
 	}
 	sort.Strings(dirs)
 	_ = runBounded(ctx, sess.workers(len(dirs)), len(dirs), func(groupCtx context.Context, i int) error {
-		_ = sess.do(groupCtx, watch, func(client *sftp.Client) error {
+		_ = sess.do(groupCtx, watch, func(client remoteFS) error {
 			return sweepDirStaleTemps(client, dirs[i], keep, watch, log)
 		})
 		return nil
@@ -650,7 +650,7 @@ func sweepStaleTemps(ctx context.Context, sess *session, watch *stallWatchdog, b
 // Connection-class errors are returned so sess.do redials and reruns the
 // directory (removals are idempotent); anything else is swallowed after a
 // warning.
-func sweepDirStaleTemps(client *sftp.Client, dir string, keep map[string]struct{}, watch *stallWatchdog, log Logger) error {
+func sweepDirStaleTemps(client remoteFS, dir string, keep map[string]struct{}, watch *stallWatchdog, log Logger) error {
 	doneList := metrics.Op("sftp_readdir")
 	entries, err := client.ReadDir(dir)
 	doneList(err)

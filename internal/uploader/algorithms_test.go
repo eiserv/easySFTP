@@ -10,7 +10,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 func TestApplySSHAlgorithmsIsAdditiveByCategory(t *testing.T) {
@@ -52,7 +53,7 @@ func TestLegacySSHAlgorithmsInteroperate(t *testing.T) {
 		name      string
 		algorithm string
 		configure func(*config.Config)
-		server    serverOption
+		server    sftptest.Option
 	}{
 		{
 			"key exchange",
@@ -82,7 +83,7 @@ func TestLegacySSHAlgorithmsInteroperate(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := startTestServer(t, tc.server)
+			srv := sftptest.Start(t, tc.server)
 			local := t.TempDir()
 			writeTree(t, local, map[string]string{"file.txt": tc.name})
 			cfg := baseConfig(srv)
@@ -106,19 +107,19 @@ func TestLegacySSHAlgorithmsInteroperate(t *testing.T) {
 	}
 }
 
-func withOnlyKeyExchange(name string) serverOption {
-	return func(s *testServer) { s.sshConfig.KeyExchanges = []string{name} }
+func withOnlyKeyExchange(name string) sftptest.Option {
+	return sftptest.WithServerConfig(func(c *ssh.ServerConfig) { c.KeyExchanges = []string{name} })
 }
 
-func withOnlyCipher(name string) serverOption {
-	return func(s *testServer) { s.sshConfig.Ciphers = []string{name} }
+func withOnlyCipher(name string) sftptest.Option {
+	return sftptest.WithServerConfig(func(c *ssh.ServerConfig) { c.Ciphers = []string{name} })
 }
 
-func withOnlyMAC(name string) serverOption {
-	return func(s *testServer) { s.sshConfig.MACs = []string{name} }
+func withOnlyMAC(name string) sftptest.Option {
+	return sftptest.WithServerConfig(func(c *ssh.ServerConfig) { c.MACs = []string{name} })
 }
 
-func withOnlyRSAHostKey(t *testing.T) serverOption {
+func withOnlyRSAHostKey(t *testing.T) sftptest.Option {
 	t.Helper()
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -136,9 +137,5 @@ func withOnlyRSAHostKey(t *testing.T) serverOption {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func(s *testServer) {
-		s.hostSigner = restricted
-		s.HostPubKey = restricted.PublicKey()
-		s.HostKeySHA256 = ssh.FingerprintSHA256(restricted.PublicKey())
-	}
+	return sftptest.WithHostKey(restricted)
 }

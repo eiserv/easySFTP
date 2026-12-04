@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/driver"
-	"github.com/eiserv/easySFTP/internal/benchmark/link"
-	"github.com/eiserv/easySFTP/internal/benchmark/runner"
-	"github.com/eiserv/easySFTP/internal/benchmark/scenario"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
-	"github.com/eiserv/easySFTP/internal/benchmark/store"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/driver"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/link"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/runner"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/scenario"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/store"
 )
 
 // runStandard measures one or two builds at the default settings.

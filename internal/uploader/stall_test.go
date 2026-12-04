@@ -6,7 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // The watchdog must fire only when transfers are active and silent: not while
@@ -62,7 +63,7 @@ func TestStallWatchdogFiresOnlyWhenActiveAndSilent(t *testing.T) {
 // blocking until an outer timeout.
 func TestStallTimeoutFailsFast(t *testing.T) {
 	// The server stops reading after 256 KiB but keeps the connection open.
-	srv := startTestServer(t, withStallAfter(256*1024))
+	srv := sftptest.Start(t, sftptest.WithStallAfter(256*1024))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
@@ -102,7 +103,7 @@ func TestStallTimeoutFailsFast(t *testing.T) {
 // With stall-timeout unset (the default) nothing changes: a normal deploy
 // against a healthy server runs without a watchdog.
 func TestStallTimeoutOffByDefault(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1"})
 

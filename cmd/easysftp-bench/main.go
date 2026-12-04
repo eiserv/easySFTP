@@ -27,8 +27,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/eiserv/easySFTP/internal/benchmark"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 func main() {

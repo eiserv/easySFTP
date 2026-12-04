@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/pkg/sftp"
 )
 
 func TestRetryBackoffUsesExponentialRangeWithJitter(t *testing.T) {
@@ -45,8 +43,8 @@ func TestUploadTempPathHasOneDefinition(t *testing.T) {
 }
 
 func TestRetryKeepsItsAcquiredConnectionWhenSpreadChanges(t *testing.T) {
-	first := &conn{sftp: &sftp.Client{}}
-	second := &conn{sftp: &sftp.Client{}}
+	first := &conn{remote: newMemFS()}
+	second := &conn{remote: newMemFS()}
 	sess := &session{conns: []*conn{first, second}, spread: 2}
 
 	_, acquired, _ := sess.acquire(1)
@@ -55,7 +53,7 @@ func TestRetryKeepsItsAcquiredConnectionWhenSpreadChanges(t *testing.T) {
 	}
 	sess.setSpread(1)
 	client, _ := sess.connection(acquired)
-	if client != second.sftp {
+	if client != second.remote {
 		t.Fatal("captured connection changed after the spread changed")
 	}
 	_, rerouted, _ := sess.acquire(1)

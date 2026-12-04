@@ -7,8 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // metricsReport is the shape cmd/easysftp-bench reads back. It is redeclared
@@ -83,7 +84,7 @@ func opCount(r metricsReport, name string) (int64, bool) {
 // small-file benchmark which round-trip dominates, so a miscount is a wrong
 // conclusion, not a cosmetic bug.
 func TestMetricsRecordsPhasesAndRoundTrips(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 6)
 
@@ -145,7 +146,7 @@ func TestMetricsRecordsPhasesAndRoundTrips(t *testing.T) {
 // they are what shows whether a sync run spends its time hashing locally or
 // talking to the server.
 func TestMetricsRecordsSyncPhases(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 4)
 
@@ -168,7 +169,7 @@ func TestMetricsDisabledByDefault(t *testing.T) {
 	if metrics.Enabled() {
 		t.Fatal("metrics are enabled without EASYSFTP_METRICS_FILE")
 	}
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	poolTree(t, local, 2)
 

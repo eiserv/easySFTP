@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 
 	"github.com/pkg/sftp"
 )
@@ -51,7 +52,7 @@ func (p *pipeliningProbe) Filecmd(r *sftp.Request) error {
 }
 
 func (p *pipeliningProbe) PosixRename(r *sftp.Request) error {
-	return posixRenamePassthrough(p.inner.FileCmd, r)
+	return sftptest.PosixRenamePassthrough(p.inner.FileCmd, r)
 }
 
 func (p *pipeliningProbe) Filelist(r *sftp.Request) (sftp.ListerAt, error) {
@@ -90,12 +91,13 @@ func (w *countingWriterAt) WriteAt(p []byte, off int64) (int, error) {
 // withPipeliningProbe gives the test server a FilePut wrapper that records
 // how the client wrote the file, optionally delaying every WriteAt so
 // overlapping requests are observable.
-func withPipeliningProbe(pr *pipeliningProbe, delay time.Duration) serverOption {
-	return func(s *testServer) {
-		pr.inner = s.handlers
+func withPipeliningProbe(pr *pipeliningProbe, delay time.Duration) sftptest.Option {
+	return sftptest.WithHandlers(func(h sftp.Handlers) sftp.Handlers {
+		pr.inner = h
 		pr.delay = delay
-		s.handlers.FilePut = pr
-	}
+		h.FilePut = pr
+		return h
+	})
 }
 
 // TestUploadPipelinesWritesPerFile is the test issue #276 asks for: for a
@@ -104,14 +106,8 @@ func withPipeliningProbe(pr *pipeliningProbe, delay time.Duration) serverOption 
 // Len/Size/Stat, so ReadFrom fell back to its sequential loop and the setting
 // moved nothing: every file went out one 32 KiB packet per round-trip.
 func TestUploadPipelinesWritesPerFile(t *testing.T) {
-	srv := startTestServer(t)
-
-	// Wrap the already-started server's handler set. startTestServer builds
-	// InMemHandler() and copies it into srv.handlers before serving; the
-	// request server reads that Handlers struct when a session channel opens,
-	// so swapping FilePut before the first upload reaches the probe.
 	pr := &pipeliningProbe{}
-	withPipeliningProbe(pr, 3*time.Millisecond)(srv)
+	srv := sftptest.Start(t, withPipeliningProbe(pr, 3*time.Millisecond))
 
 	local := t.TempDir()
 	// 2 MiB: 64 packets of 32 KiB, enough to fill a depth-16 pipeline many
@@ -156,9 +152,8 @@ func TestUploadPipelinesWritesPerFile(t *testing.T) {
 // The bound is the depth plus that one lead: two. A run that shows three at
 // depth one would mean the depth is not reaching the write path at all.
 func TestUploadBoundedLeadWhenDepthOne(t *testing.T) {
-	srv := startTestServer(t)
 	pr := &pipeliningProbe{}
-	withPipeliningProbe(pr, 3*time.Millisecond)(srv)
+	srv := sftptest.Start(t, withPipeliningProbe(pr, 3*time.Millisecond))
 
 	local := t.TempDir()
 	if err := os.WriteFile(local+"/big.bin", make([]byte, 512*1024), 0o644); err != nil {
@@ -192,7 +187,7 @@ func TestUploadBoundedLeadWhenDepthOne(t *testing.T) {
 // channel), so reads stop one window after the acks do and the watchdog must
 // still fire inside the test's window.
 func TestStallWatchdogStillFiresUnderPipelining(t *testing.T) {
-	srv := startTestServer(t, withStallAfter(256*1024))
+	srv := sftptest.Start(t, sftptest.WithStallAfter(256*1024))
 
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{

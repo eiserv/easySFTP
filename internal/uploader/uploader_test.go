@@ -15,14 +15,14 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // writeTree creates files under root; keys are slash-separated relative paths.
@@ -39,12 +39,12 @@ func writeTree(t *testing.T, root string, files map[string]string) {
 	}
 }
 
-func baseConfig(srv *testServer) *config.Config {
+func baseConfig(srv *sftptest.Server) *config.Config {
 	return &config.Config{
 		Server:                 srv.Host,
 		Port:                   srv.Port,
-		Username:               testUser,
-		Password:               testPassword,
+		Username:               sftptest.User,
+		Password:               sftptest.Password,
 		Concurrency:            4,
 		SftpRequestConcurrency: 16,
 		Retries:                0,
@@ -55,9 +55,9 @@ func baseConfig(srv *testServer) *config.Config {
 	}
 }
 
-func readRemote(t *testing.T, srv *testServer, path string) string {
+func readRemote(t *testing.T, srv *sftptest.Server, path string) string {
 	t.Helper()
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	f, err := client.Open(path)
 	if err != nil {
 		t.Fatalf("opening remote file %s: %v", path, err)
@@ -70,18 +70,18 @@ func readRemote(t *testing.T, srv *testServer, path string) string {
 	return string(data)
 }
 
-func remoteExists(t *testing.T, srv *testServer, path string) bool {
+func remoteExists(t *testing.T, srv *sftptest.Server, path string) bool {
 	t.Helper()
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	_, err := client.Stat(path)
 	return err == nil
 }
 
 // remoteHasTmpFile reports whether dir contains any leftover temp upload file
 // for base, i.e. an entry named "<base><tmpSuffix>" or "<base><tmpSuffix>.N".
-func remoteHasTmpFile(t *testing.T, srv *testServer, dir, base string) bool {
+func remoteHasTmpFile(t *testing.T, srv *sftptest.Server, dir, base string) bool {
 	t.Helper()
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	entries, err := client.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func remoteHasTmpFile(t *testing.T, srv *testServer, dir, base string) bool {
 }
 
 func TestUploadDirectoryWithIgnore(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
 		"index.html":          "<h1>hello</h1>",
@@ -132,7 +132,7 @@ func TestUploadDirectoryWithIgnore(t *testing.T) {
 }
 
 func TestMultiDeploymentStatsBreakdown(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
 	siteLocal := t.TempDir()
 	writeTree(t, siteLocal, map[string]string{
@@ -189,7 +189,7 @@ func TestMultiDeploymentStatsBreakdown(t *testing.T) {
 }
 
 func TestSingleDeploymentStatsAreRecorded(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "hi"})
 
@@ -209,10 +209,10 @@ func TestSingleDeploymentStatsAreRecorded(t *testing.T) {
 // the per-deployment stats carry the removed-directory count next to the
 // deleted-files count, and the one-line summary names it (issue #287, item 6).
 func TestCleanDeploymentStatsRecordRemovedDirectories(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
 	// Pre-populate the target with stale content in two directories.
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	for _, d := range []string{"/www/old", "/www/other"} {
 		if err := client.MkdirAll(d); err != nil {
 			t.Fatal(err)
@@ -286,8 +286,8 @@ func TestCleanDeploymentStatsRecordRemovedDirectories(t *testing.T) {
 }
 
 func TestUploadDirectoryFailsWhenRemoteDirIsFile(t *testing.T) {
-	srv := startTestServer(t)
-	client := srv.verifyClient(t)
+	srv := sftptest.Start(t)
+	client := srv.Client(t)
 	f, err := client.Create("/www")
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +317,7 @@ func TestUploadDirectoryFailsWhenRemoteDirIsFile(t *testing.T) {
 }
 
 func TestUploadSingleFile(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"config.json": `{"a":1}`})
 	src := filepath.Join(local, "config.json")
@@ -346,10 +346,10 @@ func TestUploadSingleFile(t *testing.T) {
 }
 
 func TestCleanStrategy(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
 	// Pre-populate the remote target with stale content.
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www/old"); err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +386,7 @@ func TestCleanStrategy(t *testing.T) {
 }
 
 func TestDryRun(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "a", "b/c.txt": "c"})
 
@@ -410,7 +410,7 @@ func TestDryRun(t *testing.T) {
 }
 
 func TestPrivateKeyAuth(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "key-auth"})
 
@@ -428,7 +428,7 @@ func TestPrivateKeyAuth(t *testing.T) {
 }
 
 func TestHostKeyFingerprint(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "pinned"})
 
@@ -475,7 +475,7 @@ func TestHostKeyFingerprint(t *testing.T) {
 }
 
 func TestUnverifiedHostKeyRequiresOptIn(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "x"})
 
@@ -522,7 +522,7 @@ func TestUnverifiedHostKeyRequiresOptIn(t *testing.T) {
 }
 
 func TestKnownHosts(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "known"})
 
@@ -613,7 +613,7 @@ func TestKnownHosts(t *testing.T) {
 	t.Run("one broken line next to a matching one fails before connecting", func(t *testing.T) {
 		cfg := baseConfig(srv)
 		cfg.KnownHosts = keyscanLine + "\n" + addr + " ssh-ed25519 truncated-past"
-		before := atomic.LoadInt32(&srv.accepted)
+		before := srv.Accepted()
 		err := run(t, cfg)
 		if err == nil || !strings.Contains(err.Error(), "line 2 is not a valid known_hosts entry") {
 			t.Fatalf("expected the broken line to be named, got %v", err)
@@ -622,15 +622,15 @@ func TestKnownHosts(t *testing.T) {
 		if !errors.As(err, &perm) {
 			t.Errorf("a malformed known-hosts line must be a permanent error, got %v", err)
 		}
-		if got := atomic.LoadInt32(&srv.accepted) - before; got != 0 {
+		if got := srv.Accepted() - before; got != 0 {
 			t.Errorf("the run connected %d time(s) despite the broken line", got)
 		}
 	})
 }
 
 func TestDirModeChmodsEveryRemoteDirectory(t *testing.T) {
-	var rec setstatRecorder
-	srv := startTestServer(t, withSetstatRecorder(&rec))
+	var rec sftptest.SetstatRecorder
+	srv := sftptest.Start(t, sftptest.WithSetstatRecorder(&rec))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"assets/deep/app.js": "x"})
 
@@ -645,11 +645,9 @@ func TestDirModeChmodsEveryRemoteDirectory(t *testing.T) {
 
 	want := map[string]uint32{"/www": 0o700, "/www/assets": 0o700, "/www/assets/deep": 0o700}
 	got := map[string]uint32{}
-	rec.mu.Lock()
-	for _, c := range rec.calls {
-		got[c.path] = c.mode & 0o777
+	for _, c := range rec.Calls() {
+		got[c.Path] = c.Mode & 0o777
 	}
-	rec.mu.Unlock()
 	for path, mode := range want {
 		if got[path] != mode {
 			t.Errorf("expected %s chmod'd to %04o, got %04o (all calls: %+v)", path, mode, got[path], got)
@@ -658,8 +656,8 @@ func TestDirModeChmodsEveryRemoteDirectory(t *testing.T) {
 }
 
 func TestFileModeOverridesLocalPermissionBits(t *testing.T) {
-	var rec setstatRecorder
-	srv := startTestServer(t, withSetstatRecorder(&rec))
+	var rec sftptest.SetstatRecorder
+	srv := sftptest.Start(t, sftptest.WithSetstatRecorder(&rec))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "content"})
 
@@ -672,15 +670,13 @@ func TestFileModeOverridesLocalPermissionBits(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rec.mu.Lock()
-	defer rec.mu.Unlock()
-	if len(rec.calls) != 1 || rec.calls[0].mode&0o777 != 0o600 {
-		t.Errorf("expected exactly one chmod to 0600, got %+v", rec.calls)
+	if calls := rec.Calls(); len(calls) != 1 || calls[0].Mode&0o777 != 0o600 {
+		t.Errorf("expected exactly one chmod to 0600, got %+v", calls)
 	}
 }
 
 func TestDirModeFailureWarnsOnceNotPerDirectory(t *testing.T) {
-	srv := startTestServer(t, withFailSetstat())
+	srv := sftptest.Start(t, sftptest.WithFailSetstat())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"assets/deep/app.js": "x", "assets/other.js": "y"})
 
@@ -708,7 +704,7 @@ func TestDirModeFailureWarnsOnceNotPerDirectory(t *testing.T) {
 }
 
 func TestFileModeFailureWarnsOnceNotPerFile(t *testing.T) {
-	srv := startTestServer(t, withFailSetstat())
+	srv := sftptest.Start(t, sftptest.WithFailSetstat())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1", "b.txt": "2", "c.txt": "3"})
 
@@ -743,7 +739,7 @@ func TestFileModeFailureWarnsOnceNotPerFile(t *testing.T) {
 // deployment, so a multi-deployment run warns once per affected deployment and
 // the message says so instead of promising run-wide suppression (issue #121).
 func TestSetstatWarningsAreScopedPerDeployment(t *testing.T) {
-	srv := startTestServer(t, withFailSetstat())
+	srv := sftptest.Start(t, sftptest.WithFailSetstat())
 	first, second := t.TempDir(), t.TempDir()
 	writeTree(t, first, map[string]string{"a.txt": "1", "b.txt": "2"})
 	writeTree(t, second, map[string]string{"c.txt": "3", "d.txt": "4"})
@@ -787,7 +783,7 @@ func TestSetstatWarningsAreScopedPerDeployment(t *testing.T) {
 }
 
 func TestDefaultModeMirrorsLocalBitsSilentlyOnFailure(t *testing.T) {
-	srv := startTestServer(t, withFailSetstat())
+	srv := sftptest.Start(t, sftptest.WithFailSetstat())
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1"})
 
@@ -812,7 +808,7 @@ func TestSymlinkSkipWarnsOncePerTarget(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlink creation requires elevated privileges on Windows")
 	}
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1", "b.txt": "2"})
 	if err := os.Symlink(filepath.Join(local, "a.txt"), filepath.Join(local, "link1")); err != nil {
@@ -867,12 +863,11 @@ func TestMissingLocalPathFailsBeforeConnecting(t *testing.T) {
 }
 
 func TestSendKeepalivesPingsUntilCanceled(t *testing.T) {
-	var received int64
-	srv := startTestServer(t, withKeepaliveCounter(&received))
+	srv := sftptest.Start(t)
 
 	sshClient, err := ssh.Dial("tcp", srv.Addr, &ssh.ClientConfig{
-		User:            testUser,
-		Auth:            []ssh.AuthMethod{ssh.Password(testPassword)},
+		User:            sftptest.User,
+		Auth:            []ssh.AuthMethod{ssh.Password(sftptest.Password)},
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
 	})
 	if err != nil {
@@ -888,10 +883,10 @@ func TestSendKeepalivesPingsUntilCanceled(t *testing.T) {
 	}()
 
 	deadline := time.After(2 * time.Second)
-	for atomic.LoadInt64(&received) < 3 {
+	for srv.Keepalives() < 3 {
 		select {
 		case <-deadline:
-			t.Fatalf("expected at least 3 keepalives, got %d", atomic.LoadInt64(&received))
+			t.Fatalf("expected at least 3 keepalives, got %d", srv.Keepalives())
 		case <-time.After(5 * time.Millisecond):
 		}
 	}
@@ -906,9 +901,9 @@ func TestSendKeepalivesPingsUntilCanceled(t *testing.T) {
 
 // writeRemoteFiles pre-creates files on the server, so tests can shape the
 // remote side an overlay run will encounter.
-func writeRemoteFiles(t *testing.T, srv *testServer, files map[string]string) {
+func writeRemoteFiles(t *testing.T, srv *sftptest.Server, files map[string]string) {
 	t.Helper()
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	for name, content := range files {
 		if err := client.MkdirAll(path.Dir(name)); err != nil {
 			t.Fatal(err)
@@ -928,7 +923,7 @@ func writeRemoteFiles(t *testing.T, srv *testServer, files map[string]string) {
 // same size, uploads size mismatches and missing files. The same-size skip
 // deliberately ignores content: that is the documented size-only trade-off.
 func TestOverlaySkipUnchanged(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	writeRemoteFiles(t, srv, map[string]string{
 		"/www/same.txt": "AAA",
 		"/www/diff.txt": "AAAA",
@@ -966,7 +961,7 @@ func TestOverlaySkipUnchanged(t *testing.T) {
 // The skip stat is read-only, so dry-run performs it too and previews the
 // same skips the real run would, without changing anything.
 func TestOverlaySkipUnchangedDryRun(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	writeRemoteFiles(t, srv, map[string]string{"/www/same.txt": "AAA"})
 
 	local := t.TempDir()
@@ -991,7 +986,7 @@ func TestOverlaySkipUnchangedDryRun(t *testing.T) {
 
 // skip_unchanged only applies to overlay; other modes warn and ignore it.
 func TestSkipUnchangedWarnsOnNonOverlay(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.txt": "1"})
 
@@ -1041,7 +1036,7 @@ func TestIgnoredDirectoryIsPruned(t *testing.T) {
 }
 
 func TestIgnoreNegationReincludesBelowIgnoredDirectory(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{
 		"index.html":            "x",
@@ -1162,7 +1157,7 @@ func TestCleanWithSymlinkedSourceDeploysTheTargetDirectory(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlink creation needs a privilege the CI runner does not grant")
 	}
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 	real := t.TempDir()
 	writeTree(t, real, map[string]string{"index.html": "new content"})
 
@@ -1171,7 +1166,7 @@ func TestCleanWithSymlinkedSourceDeploysTheTargetDirectory(t *testing.T) {
 		t.Skipf("cannot create a symlink on this machine: %v", err)
 	}
 
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}
@@ -1269,9 +1264,9 @@ func TestJunctionedSourceDirectoryIsWalkedThrough(t *testing.T) {
 // too quiet to catch, so clean and sync both warn explicitly before they
 // delete (issue #317, the log line #279 item 3 proposed).
 func TestEmptyPlanWarnsBeforeDestructiveDelete(t *testing.T) {
-	srv := startTestServer(t)
+	srv := sftptest.Start(t)
 
-	client := srv.verifyClient(t)
+	client := srv.Client(t)
 	if err := client.MkdirAll("/www"); err != nil {
 		t.Fatal(err)
 	}

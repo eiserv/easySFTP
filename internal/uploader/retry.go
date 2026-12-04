@@ -10,7 +10,7 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
 // uploadFileWithRetry uploads one file, retrying transient failures with

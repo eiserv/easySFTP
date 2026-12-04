@@ -9,7 +9,8 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eiserv/easySFTP/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // The tests here cover servers that answer a missing path with a generic
@@ -40,7 +41,7 @@ var genericStatuses = []struct {
 func TestCleanIntoMissingTargetOnCoarseServer(t *testing.T) {
 	for _, tc := range genericStatuses {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := startTestServer(t, withCoarseStatus(tc.code))
+			srv := sftptest.Start(t, sftptest.WithCoarseStatus(tc.code))
 			local := t.TempDir()
 			writeTree(t, local, map[string]string{
 				"index.html":       "<h1>hi</h1>",
@@ -72,7 +73,7 @@ func TestCleanIntoMissingTargetOnCoarseServer(t *testing.T) {
 // deployment that silently skipped its scan would leave the stale files it
 // exists to remove.
 func TestRefusedScanStillFailsTheRun(t *testing.T) {
-	srv := startTestServer(t, withFailList("/www"))
+	srv := sftptest.Start(t, sftptest.WithFailList("/www"))
 	seedRemoteFile(t, srv, "/www", "stale.html", "stale")
 
 	local := t.TempDir()
@@ -97,7 +98,7 @@ func TestRefusedScanStillFailsTheRun(t *testing.T) {
 func TestSyncDeletesAlreadyGoneFileOnCoarseServer(t *testing.T) {
 	for _, tc := range genericStatuses {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := startTestServer(t, withCoarseStatus(tc.code))
+			srv := sftptest.Start(t, sftptest.WithCoarseStatus(tc.code))
 			local := t.TempDir()
 			writeTree(t, local, map[string]string{
 				"index.html": "<h1>hi</h1>",
@@ -117,7 +118,7 @@ func TestSyncDeletesAlreadyGoneFileOnCoarseServer(t *testing.T) {
 			if err := os.Remove(filepath.Join(local, "old.css")); err != nil {
 				t.Fatal(err)
 			}
-			if err := srv.verifyClient(t).Remove("/www/old.css"); err != nil {
+			if err := srv.Client(t).Remove("/www/old.css"); err != nil {
 				t.Fatal(err)
 			}
 
@@ -136,9 +137,9 @@ func TestSyncDeletesAlreadyGoneFileOnCoarseServer(t *testing.T) {
 // tie-break: a file that is still there after the server refused to remove it
 // must fail the run, not be reported as deleted.
 func TestRefusedDeleteStillFailsTheRun(t *testing.T) {
-	faulty := &faultyPathCmd{method: "Remove", path: "/www/stale.html"}
-	faulty.enabled.Store(true)
-	srv := startTestServer(t, withFaultyPath(faulty))
+	faulty := &sftptest.FaultyPathCmd{Method: "Remove", Path: "/www/stale.html"}
+	faulty.Enabled.Store(true)
+	srv := sftptest.Start(t, sftptest.WithFaultyPath(faulty))
 	seedRemoteFile(t, srv, "/www", "stale.html", "stale")
 
 	local := t.TempDir()
@@ -165,7 +166,7 @@ func TestRefusedDeleteStillFailsTheRun(t *testing.T) {
 // does not report a missing file specifically made it warn about the expected
 // state on every first sync of every sync deployment.
 func TestFirstSyncIsQuietOnCoarseServer(t *testing.T) {
-	srv := startTestServer(t, withCoarseStatus(sftp.ErrSSHFxFailure))
+	srv := sftptest.Start(t, sftptest.WithCoarseStatus(sftp.ErrSSHFxFailure))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "<h1>hi</h1>"})
 
@@ -188,14 +189,14 @@ func TestFirstSyncIsQuietOnCoarseServer(t *testing.T) {
 // whose status code does not say which of the two it is, and the run has to
 // say so before it re-uploads everything and deletes nothing.
 func TestUnreadableManifestOnCoarseServerStillWarns(t *testing.T) {
-	srv := startTestServer(t,
-		withCoarseStatus(sftp.ErrSSHFxFailure),
-		withFailOpen("/www/"+manifestName),
+	srv := sftptest.Start(t,
+		sftptest.WithCoarseStatus(sftp.ErrSSHFxFailure),
+		sftptest.WithFailOpen("/www/"+manifestName),
 	)
 	seedRemoteFile(t, srv, "/www", manifestName, `{"version":3,"files":{}}`)
 
 	log := &recordingLogger{testLogger: testLogger{t}}
-	if _, err := readManifest(srv.verifyClient(t), "/www", manifestName, log); err != nil {
+	if _, err := readManifest(sftpFS{srv.Client(t)}, "/www", manifestName, log); err != nil {
 		t.Fatalf("readManifest: %v", err)
 	}
 	if len(log.warnings) != 1 || !strings.Contains(log.warnings[0], "could not open sync manifest") {

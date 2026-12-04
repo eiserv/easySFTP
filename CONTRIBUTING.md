@@ -50,12 +50,14 @@ internal/metrics/        benchmark instrumentation for one run; off unless a
                          metrics file is named
 internal/linkprobe/      measures the network path to the SFTP server: round-trip
                          time, a control throughput, server load
-internal/gha/            GitHub Actions helpers (outputs, annotations, summary)
 internal/knownhostsdata/ known_hosts lines (a string, not a file) to a host key
                          check; shared by internal/uploader and internal/linkprobe
 internal/actionmeta/     drift-check tests over action.yml and this guide
 internal/benchmark/      the measurement harness (8 sub-packages: driver, link,
                          report, runner, scenario, schema, stats, store)
+pkg/gha/                 GitHub Actions helpers (outputs, annotations, summary)
+pkg/sftptest/            in-process SSH/SFTP server with fault injection, for
+                         tests; the uploader's tests run against it
 schema/                  JSON Schema for the YAML config file
 benchmarks/              stored benchmark results, filed by cmd/easysftp-bench
 scripts/                 CI helper scripts the action and its self-test use
@@ -64,6 +66,10 @@ scripts/                 CI helper scripts the action and its self-test use
 site/                    the project website (static HTML)
 docs/                    user documentation
 ```
+
+Everything under `pkg/` may be imported by other modules
+(`go get github.com/eiserv/easySFTP/v3/pkg/...`), so its exported names are
+public API; everything under `internal/` is free to change.
 
 `internal/benchmark/`, `internal/linkprobe`, `internal/metrics`,
 `cmd/easysftp-bench`, `cmd/linkprobe` and the stored results in `benchmarks/`
@@ -102,8 +108,8 @@ can drift back into v2 inputs.
 ### Tests
 
 - Unit and end-to-end tests run against an **in-process SFTP server**
-  ([internal/uploader/testserver_test.go](internal/uploader/testserver_test.go)),
-  so `go test ./...` needs no network and no Docker.
+  ([pkg/sftptest](pkg/sftptest)), so `go test ./...` needs no network and no
+  Docker. A new fault the tests need usually belongs there as an option.
 - CI additionally runs the whole action against a real OpenSSH server
   ([.github/workflows/ci.yml](.github/workflows/ci.yml)) on Linux and runs the
   unit tests on Windows.

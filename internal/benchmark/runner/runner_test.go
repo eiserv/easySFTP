@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/runner"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/runner"
 )
 
 // TestMain is two binaries in one (the same trick the driver tests use): with

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/scenario"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/scenario"
 )
 
 func TestCalibrationGrammar(t *testing.T) {

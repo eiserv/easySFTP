@@ -3,8 +3,8 @@ package benchmark
 import (
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // The parity check of issue #190 showed that this aggregation produces the same

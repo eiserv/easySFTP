@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/report"
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/report"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 )
 
 // The corpus test pins the renderer against real stored results; this fixture

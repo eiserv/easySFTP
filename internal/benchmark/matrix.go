@@ -3,8 +3,8 @@ package benchmark
 import (
 	"sort"
 
-	"github.com/eiserv/easySFTP/internal/benchmark/schema"
-	"github.com/eiserv/easySFTP/internal/benchmark/stats"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
 )
 
 // matrixNote is stored with every sweep. It says what a cell is, why a cell can

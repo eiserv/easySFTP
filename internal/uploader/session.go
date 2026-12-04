@@ -13,18 +13,19 @@ import (
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/eiserv/easySFTP/internal/autotune"
-	"github.com/eiserv/easySFTP/internal/config"
-	"github.com/eiserv/easySFTP/internal/metrics"
+	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/config"
+	"github.com/eiserv/easySFTP/v3/internal/metrics"
 )
 
-// conn is one live SSH/SFTP client pair. Every field is guarded by
-// session.mu, including while a redial of this connection is in flight: the
-// dial itself runs with the lock released (see reconnect), so the fields keep
-// describing the connection the rest of the run can still see.
+// conn is one live connection: the SSH transport and the remote filesystem
+// on top of it. Every field is guarded by session.mu, including while a
+// redial of this connection is in flight: the dial itself runs with the lock
+// released (see reconnect), so the fields keep describing the connection the
+// rest of the run can still see.
 type conn struct {
 	ssh       *ssh.Client
-	sftp      *sftp.Client
+	remote    remoteFS
 	closeJump func() // closes the jump-host transport; no-op for direct connections
 	gen       int    // bumped on every successful reconnect of this connection
 	// redialing is non-nil while this connection is being redialed, and is
@@ -104,7 +105,7 @@ func newSession(ctx context.Context, cfg *config.Config, tune *tuning, log Logge
 		// the auto policy and not only instrumentation: what one extra
 		// connection costs is exactly what this call just paid.
 		start := time.Now()
-		sshClient, sftpClient, closeJump, err := connect(cfg, tune.requestConcurrency(), log)
+		sshClient, remote, closeJump, err := connect(cfg, tune.requestConcurrency(), log)
 		handshake := time.Since(start)
 		done(err)
 		if err == nil {
@@ -119,13 +120,13 @@ func newSession(ctx context.Context, cfg *config.Config, tune *tuning, log Logge
 				dialing: make([]chan struct{}, pool),
 				spread:  1,
 			}
-			s.conns[0] = &conn{ssh: sshClient, sftp: sftpClient, closeJump: closeJump}
+			s.conns[0] = &conn{ssh: sshClient, remote: remote, closeJump: closeJump}
 			// Stage 2. The handshake is always recorded (it is what an extra
 			// connection costs, and it was paid either way); the three extra
 			// round-trips of the RTT probe are only spent when they could
 			// still change an answer.
 			if tune.wantsLinkProbe() {
-				tune.setLink(probeLink(sftpClient, handshake))
+				tune.setLink(probeLink(remote, handshake))
 			} else {
 				tune.setLink(autotune.Link{Handshake: handshake})
 			}
@@ -253,7 +254,7 @@ func isRetryableConnect(err error) bool {
 	return !strings.Contains(err.Error(), "ssh: unable to authenticate")
 }
 
-// acquire returns the live SFTP client serving the given file index, the
+// acquire returns the live remote filesystem serving the given file index, the
 // connection behind it and that connection's generation. The generation is
 // handed back to reconnect so that concurrent workers failing on the same
 // dead connection trigger only one redial between them.
@@ -275,7 +276,7 @@ func isRetryableConnect(err error) bool {
 // keepalive loop or any worker on a healthy connection (issue #224). A second
 // worker landing on the same undialed slot waits on s.dialing[slot] instead,
 // which keeps the "one handshake per slot" property the lock used to give.
-func (s *session) acquire(index int) (*sftp.Client, *conn, int) {
+func (s *session) acquire(index int) (remoteFS, *conn, int) {
 	for {
 		s.mu.Lock()
 		if s.dialing == nil {
@@ -285,7 +286,7 @@ func (s *session) acquire(index int) (*sftp.Client, *conn, int) {
 		}
 		slot := index % max(s.spread, 1)
 		if c := s.conns[slot]; c != nil {
-			client, gen := c.sftp, c.gen
+			client, gen := c.remote, c.gen
 			s.mu.Unlock()
 			return client, c, gen
 		}
@@ -313,7 +314,7 @@ func (s *session) acquire(index int) (*sftp.Client, *conn, int) {
 		// way a configured connection can end up unused.
 		metrics.Count("connections_used", 1)
 		s.conns[slot] = c
-		client, gen := c.sftp, c.gen
+		client, gen := c.remote, c.gen
 		close(wait)
 		s.mu.Unlock()
 		return client, c, gen
@@ -324,10 +325,10 @@ func (s *session) acquire(index int) (*sftp.Client, *conn, int) {
 // file already acquired. Retries use this instead of routing the file index
 // through a possibly changed spread again, so runtime tuning cannot move a
 // retry away from the connection it just reconnected.
-func (s *session) connection(c *conn) (*sftp.Client, int) {
+func (s *session) connection(c *conn) (remoteFS, int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return c.sftp, c.gen
+	return c.remote, c.gen
 }
 
 // dialPooled opens one additional pooled connection with s.mu released, but
@@ -374,7 +375,7 @@ func (s *session) noteDialFailure(slot int, err error) {
 
 // closeConn tears one connection's transports down.
 func closeConn(c *conn) {
-	c.sftp.Close()
+	c.remote.Close()
 	c.ssh.Close()
 	c.closeJump()
 }
@@ -424,11 +425,11 @@ func (s *session) dial() (*conn, error) {
 	if !s.cfg.Debug() {
 		log = quietLogger{s.log}
 	}
-	sshClient, sftpClient, closeJump, err := connect(s.cfg, s.tune.requestConcurrency(), log)
+	sshClient, remote, closeJump, err := connect(s.cfg, s.tune.requestConcurrency(), log)
 	if err != nil {
 		return nil, err
 	}
-	return &conn{ssh: sshClient, sftp: sftpClient, closeJump: closeJump}, nil
+	return &conn{ssh: sshClient, remote: remote, closeJump: closeJump}, nil
 }
 
 // quietLogger swallows the log output of a repeat dial; see session.dial.
@@ -462,12 +463,12 @@ func (quietLogger) Warningf(string, ...any) {}
 // exception is the recovery manifest: writeRecoveryManifest passes a nil
 // watchdog, because its redial is the documented post-kill connection that
 // records a failing run's partial progress (issue #115).
-func (s *session) reconnect(ctx context.Context, c *conn, gen int, watch *stallWatchdog) (*sftp.Client, error) {
+func (s *session) reconnect(ctx context.Context, c *conn, gen int, watch *stallWatchdog) (remoteFS, error) {
 	for {
 		s.mu.Lock()
 		if c.gen != gen {
 			// Another worker already redialed this connection.
-			client := c.sftp
+			client := c.remote
 			s.mu.Unlock()
 			return client, nil
 		}
@@ -524,9 +525,9 @@ func (s *session) reconnect(ctx context.Context, c *conn, gen int, watch *stallW
 			closeConn(fresh)
 			return nil, errors.New("connection lost and the stall watchdog fired during the redial")
 		}
-		c.ssh, c.sftp, c.closeJump = fresh.ssh, fresh.sftp, fresh.closeJump
+		c.ssh, c.remote, c.closeJump = fresh.ssh, fresh.remote, fresh.closeJump
 		c.gen++
-		client := c.sftp
+		client := c.remote
 		close(wait)
 		s.mu.Unlock()
 		return client, nil
@@ -545,11 +546,11 @@ func (s *session) redial(ctx context.Context, backoff time.Duration, dead *conn)
 	closeConn(dead)
 	s.dialMu.Lock()
 	defer s.dialMu.Unlock()
-	sshClient, sftpClient, closeJump, err := connect(s.cfg, s.tune.requestConcurrency(), s.log)
+	sshClient, remote, closeJump, err := connect(s.cfg, s.tune.requestConcurrency(), s.log)
 	if err != nil {
 		return nil, err
 	}
-	return &conn{ssh: sshClient, sftp: sftpClient, closeJump: closeJump}, nil
+	return &conn{ssh: sshClient, remote: remote, closeJump: closeJump}, nil
 }
 
 // eachConn calls fn once per opened connection, skipping slots that were never
@@ -611,7 +612,7 @@ func (s *session) closeSSH() {
 // stall-timeout just like a hung transfer. Ops must be idempotent: a
 // retried op may have partially (or fully) taken effect on the server before
 // the connection died.
-func (s *session) do(ctx context.Context, watch *stallWatchdog, op func(*sftp.Client) error) error {
+func (s *session) do(ctx context.Context, watch *stallWatchdog, op func(remoteFS) error) error {
 	for {
 		client, c, gen := s.acquire(0)
 		if watch != nil {

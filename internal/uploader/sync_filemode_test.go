@@ -6,34 +6,30 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+
+	"github.com/eiserv/easySFTP/v3/pkg/sftptest"
 )
 
 // chmodsOn returns the modes requested on p (the live path, not a temp file).
-func chmodsOn(rec *setstatRecorder, p string) []uint32 {
-	rec.mu.Lock()
-	defer rec.mu.Unlock()
+func chmodsOn(rec *sftptest.SetstatRecorder, p string) []uint32 {
 	var modes []uint32
-	for _, c := range rec.calls {
-		if c.path == p {
-			modes = append(modes, c.mode&0o777)
+	for _, c := range rec.Calls() {
+		if c.Path == p {
+			modes = append(modes, c.Mode&0o777)
 		}
 	}
 	return modes
 }
 
-func resetCalls(rec *setstatRecorder) {
-	rec.mu.Lock()
-	rec.calls = nil
-	rec.mu.Unlock()
-}
+func resetCalls(rec *sftptest.SetstatRecorder) { rec.Reset() }
 
 // Issue #323, finding 1: switching permissions.files under sync used to reach
 // only files whose content changed afterwards, because the chmod lives in the
 // upload. The docs' own remedy for world-writable files from a Windows runner
 // (files: "0644") therefore fixed nothing that was already deployed.
 func TestSyncReappliesAChangedFileModeToUnchangedFiles(t *testing.T) {
-	rec := &setstatRecorder{}
-	srv := startTestServer(t, withSetstatRecorder(rec))
+	rec := &sftptest.SetstatRecorder{}
+	srv := sftptest.Start(t, sftptest.WithSetstatRecorder(rec))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home", "css/site.css": "body{}"})
 
@@ -74,8 +70,8 @@ func TestSyncReappliesAChangedFileModeToUnchangedFiles(t *testing.T) {
 // A manifest written before the mode was recorded cannot say what was
 // requested, so the first sync after upgrading sets it once and records it.
 func TestSyncSetsTheModeOnceForAnOlderManifest(t *testing.T) {
-	rec := &setstatRecorder{}
-	srv := startTestServer(t, withSetstatRecorder(rec))
+	rec := &sftptest.SetstatRecorder{}
+	srv := sftptest.Start(t, sftptest.WithSetstatRecorder(rec))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home"})
 	if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {
@@ -111,8 +107,8 @@ func TestSyncSetsTheModeOnceForAnOlderManifest(t *testing.T) {
 
 // A dry run reports the chmods and requests none.
 func TestSyncDryRunDoesNotChmodUnchangedFiles(t *testing.T) {
-	rec := &setstatRecorder{}
-	srv := startTestServer(t, withSetstatRecorder(rec))
+	rec := &sftptest.SetstatRecorder{}
+	srv := sftptest.Start(t, sftptest.WithSetstatRecorder(rec))
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"index.html": "home"})
 	if _, err := Run(context.Background(), syncConfig(srv, local), testLogger{t}); err != nil {
@@ -142,7 +138,7 @@ func TestSyncDryRunDoesNotChmodUnchangedFiles(t *testing.T) {
 func TestSyncFileModeRefusedByTheServerWarnsOnce(t *testing.T) {
 	local := t.TempDir()
 	writeTree(t, local, map[string]string{"a.html": "a", "b.html": "b"})
-	refusing := startTestServer(t, withFailSetstat())
+	refusing := sftptest.Start(t, sftptest.WithFailSetstat())
 	// The first sync mirrors the local mode, which stays silent on a refusal.
 	if _, err := Run(context.Background(), syncConfig(refusing, local), testLogger{t}); err != nil {
 		t.Fatal(err)
