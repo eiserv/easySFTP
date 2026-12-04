@@ -136,10 +136,57 @@ const (
 	uploadRoundTrips = 4
 
 	// uploadsInFlightPerConnection is how many upload chains one connection
-	// overlaps usefully. Fitted from the sweeps: a single connection tops out
-	// around 50 small files per second at a 13 ms RTT, which is a handful of
-	// chains rather than the dozens the worker count would suggest.
-	uploadsInFlightPerConnection = 4
+	// overlaps usefully: a single connection tops out around 50 to 60 small
+	// files per second at a 13 ms RTT, which is a handful of chains rather
+	// than the dozens the worker count would suggest.
+	//
+	// It is fitted jointly with assumedStreamBytesPerSecond, because W charges
+	// a 4 KiB file both terms: 4*RTT/chains of round-trips and 4 KiB at the
+	// prior throughput. It used to be 4, fitted next to the old 1 MiB/s prior
+	// on sweeps of the stop-and-wait uploader. Issue #230 cut the prior to
+	// 0.35 MiB/s, which nearly tripled the byte term of a small file (3.9 ms
+	// to 11.1 ms) while this stayed put, so the model priced a 4 KiB file at
+	// about 24 ms where the sweeps measure a median of 18: it overstated the
+	// work of every small-file deploy by about a third. The pipelining change
+	// (issue #276) deferred the refit until post-pipelining sweeps existed;
+	// benchmarks/matrix/ now holds four (v3.8.3 to v3.8.7).
+	//
+	// Refitted against those, from what this constant claims to describe: the
+	// upload phase of the 1-connection, concurrency-64 cell of each 4 KiB
+	// scenario (small, bulk, deep), solved for the chain count that makes
+	// 4*RTT/chains plus the prior's byte term equal the measured time per
+	// file. The twelve answers run from 4.4 to 9.6 with a median of 7.4,
+	// drifting down release by release as the host got slower (60 flat files
+	// per second in v3.8.3, 45 in v3.8.7), so this is a median and not a
+	// stable property of the path.
+	//
+	// The deploy it changes is 'deep', 400 files that sat at sqrt(W/H) = 4.8
+	// and so opened 5 connections. All four sweeps measured 4 as the best
+	// count at concurrency 64, with 8 slower than 4 in every one (by 4% to
+	// 19%), and v3.8.7 recorded the policy's 5 at 17.5% behind that sweep's
+	// best cell, over the budget. At 7 it chooses 4 on every stored link.
+	// Replaying the stored sweeps with only this value changed:
+	//
+	//	chains   deep (per sweep)   mean regret   worst over 300 ms   failing rows
+	//	4        5 5 5 5                  4.18%               12.6%   1 (recorded)
+	//	5        4 5 5 4                  3.96%                7.5%   0
+	//	6        4 4 5 4                  3.93%                7.5%   0
+	//	7        4 4 4 4                  4.10%               12.9%   0
+	//	8        4 4 4 4                  4.11%               12.9%   0
+	//
+	// 5, 6, 7, 8, 10 and 12 all pass, so the value is not balanced on the
+	// failing row, and at 7 every prior from 0.28 to 0.56 MiB/s passes too.
+	// Seven is the smallest count that also stops 'deep' choosing 5 on the
+	// links with a faster handshake, where the sweeps still measured 4 ahead.
+	// What it costs is 'small' (300 files) on the slowest-handshake link,
+	// v3.8.7's 469 ms: that row now lands on 3 connections, a count no sweep
+	// has measured, and the replay interpolates it at +12.9% where 4 scored
+	// +4.2%. Small and deep differ only in file count, by a third, which is
+	// about as wide as the spread of handshakes across the stored links, so
+	// no single constant here keeps both at 4 on every link. The recorded
+	// half still enforces small at 4 on v3.8.7, because that run's own
+	// handshake (401 ms) still yields 4.
+	uploadsInFlightPerConnection = 7
 
 	// probesInFlightPerConnection is the same number for bare metadata
 	// round-trips (the skip stats of an overlay redeploy, deletes). They hold
@@ -191,6 +238,12 @@ const (
 	// the conservative side to be on: under-estimating throughput errs toward
 	// one more connection, and the scaling data says that is the cheaper
 	// direction to be wrong in.
+	//
+	// That table predates the pipelining change and was computed with
+	// uploadsInFlightPerConnection at 4. The two are a joint fit (see that
+	// constant): re-checked at its refitted 7 over the post-pipelining
+	// sweeps, every prior from 0.28 to 0.56 MiB/s stays inside the budget,
+	// so 0.35 still sits inside the flat region.
 	//
 	// Caveat worth carrying with the number: one host, one 13 ms path, and
 	// shaping.available is false in all 15 stored results. A prior fitted to a

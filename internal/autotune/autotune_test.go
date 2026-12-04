@@ -48,11 +48,10 @@ func TestPlanChoosesPerWorkload(t *testing.T) {
 		{
 			name: "many small files",
 			w:    autotune.Workload{Uploads: 300, UploadBytes: 300 * 4 * KiB, LargestUpload: 4 * KiB},
-			want: autotune.Settings{Connections: 5, Concurrency: 64, RequestConcurrency: 16},
-			why: "the stored 'small' sweep is fastest at 4 connections and flat past 32 workers; " +
-				"5 is between two swept columns (4 and 8) and the replay scores it at 4, " +
-				"the same 5.0/4.5/4.9 second medians, so refitting the throughput prior " +
-				"in #230 moved this by one connection into a gap the grid cannot separate",
+			want: autotune.Settings{Connections: 4, Concurrency: 64, RequestConcurrency: 16},
+			why: "every stored post-pipelining 'small' sweep is fastest at 4 connections at concurrency 64; " +
+				"refitting the throughput prior in #230 had pushed this to 5 because the chain count " +
+				"fitted next to the old prior was left at 4, and refitting that to 7 brings it back",
 		},
 		{
 			name: "very many small files",
