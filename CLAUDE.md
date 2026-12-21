@@ -187,8 +187,12 @@ constants are one fit and moving either means re-deriving the other. #230
 moved only the prior, which left the model pricing a 4 KiB file about a third
 above what the sweeps measure; the v3.8.7 sweep then recorded `deep` (400 small
 files) over budget at 5 connections, and the chain count was refitted from 4 to
-7 against the four post-pipelining sweeps. Its comment carries the fit and the
-replay table.
+7 against the four post-pipelining sweeps. The v3.9.0 sweep (483 ms handshake,
+the slowest stored) then put `small` (300 files) over budget at 3 connections,
+and the count was refitted to 6, the only value besides 5 that passes both
+regret tests. At 6 the prior passes only from 0.30 to 0.35 MiB/s, so moving
+either constant now means re-running both tests with the other. Its comment
+carries the fit and the replay tables.
 
 The acceptance test issue #209 asks for is in two files, because the policy can
 be scored two ways and both are worth having.
