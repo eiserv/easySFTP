@@ -26,6 +26,15 @@ These numbers set no threshold and fail no build. They exist to see where the
 time goes (issues #158 and #169), so read them as one host's behaviour on
 one day, not as a guarantee.
 
+**Historical measurement limit (issue [#320](https://github.com/eiserv/easySFTP/issues/320)).**
+The maintainer's analysis of the v3.8.0 to v3.8.4 results identifies a
+per-flow-throttled path: pipelining did not lift its single-stream throughput.
+Those measurements describe how work is spread across flows on that path;
+they do not validate the transfer pipeline's benefit on an unthrottled path.
+Issue #320 tracks a separate environment and a pre/post-pipelining comparison
+to establish that distinction. This is a limit on interpreting those results,
+not a new benchmark measurement or a claim that pipelining has no benefit.
+
 ## Where to look first
 
 | You want | Read |
