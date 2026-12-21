@@ -13,7 +13,7 @@ jobs:
     name: Action launcher and metadata (${{ matrix.os }})
     strategy:
       fail-fast: false
-      # macOS ships in release-binaries.yml and the README's comparison table,
+      # macOS ships in release-binaries.yml and docs/comparison.md claims it,
       # so the unit matrix builds and tests it too (issue #238). The macOS
       # runner also exercises the launcher's bash (scripts/test-action.sh),
       # which the release workflow only smoke-tests (--help) today.
@@ -73,7 +73,7 @@ jobs:
     name: Unit tests (${{ matrix.os }})
     strategy:
       fail-fast: false
-      # macOS ships in release-binaries.yml and the README's comparison table,
+      # macOS ships in release-binaries.yml and docs/comparison.md claims it,
       # so the unit matrix builds and tests it too (issue #238). The macOS
       # runner also exercises the launcher's bash (scripts/test-action.sh),
       # which the release workflow only smoke-tests (--help) today.

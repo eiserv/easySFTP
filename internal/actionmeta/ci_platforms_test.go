@@ -10,7 +10,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// These tests pin the two halves of the platform claim the README makes
+// These tests pin the two halves of the platform claim docs/comparison.md makes
 // ("Linux / macOS / Windows: yes / yes / yes") against the repository that
 // backs it (issue #238):
 //
@@ -32,7 +32,7 @@ type ciWorkflow struct {
 	} `yaml:"jobs"`
 }
 
-// advertisedPlatforms is the set the README's comparison table claims and
+// advertisedPlatforms is the set docs/comparison.md (and the README) claims and
 // release-binaries.yml publishes for. A platform added to either of those
 // belongs here too.
 var advertisedPlatforms = []string{"ubuntu-latest", "windows-latest", "macos-latest"}
@@ -71,7 +71,7 @@ func TestUnitMatrixCoversAdvertisedPlatforms(t *testing.T) {
 				}
 			}
 			if !found {
-				t.Errorf("ci.yml: the %s job does not run on %s; the README advertises the platform and release-binaries.yml ships it, so the matrix must build and test it (issue #238)", job, want)
+				t.Errorf("ci.yml: the %s job does not run on %s; the README and docs/comparison.md advertise the platform and release-binaries.yml ships it, so the matrix must build and test it (issue #238)", job, want)
 			}
 		}
 	}
