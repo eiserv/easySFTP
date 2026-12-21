@@ -186,7 +186,37 @@ const (
 	// no single constant here keeps both at 4 on every link. The recorded
 	// half still enforces small at 4 on v3.8.7, because that run's own
 	// handshake (401 ms) still yields 4.
-	uploadsInFlightPerConnection = 7
+	//
+	// The v3.9.0 sweep collected on that cost. Its link has the slowest
+	// handshake stored so far (483 ms), 'small' landed on 3 connections there
+	// too, and the replay interpolated it at +15.2% (538 ms), over the budget,
+	// where 4 scores +3.4%. Refitted to 6, replaying the four sweeps with at
+	// least three repeats (links in sweep order: 407, 374, 469 and 483 ms
+	// handshakes), only this value changed:
+	//
+	//	chains   deep      small     mean regret   replay   recorded
+	//	4        5 5 5 4   4 4 4 4         4.29%   pass     fail (v3.8.7 deep)
+	//	5        5 5 4 4   4 4 4 4         4.14%   pass     pass
+	//	6        4 5 4 4   4 4 4 4         4.11%   pass     pass
+	//	7        4 4 4 4   4 4 3 3         4.61%   fail     pass
+	//	8        4 4 4 4   4 4 3 3         4.61%   fail     pass
+	//	10, 12   4 4 4 4   3 4 3 3         4.90%   fail     pass
+	//
+	// Only 5 and 6 pass both halves. Six keeps 'small' at 4 on every link and
+	// 'deep' at 4 on three of the four; the one exception is the fastest
+	// handshake (374 ms), where 5 replays at +5.4%. It also has the lowest
+	// mean regret, and it sits inside the 4.4 to 9.6 spread of the per-sweep
+	// fits above, below their median, which is the direction the host's
+	// drift has been moving. The margin is narrower than at 7: with this
+	// value the prior passes from 0.30 to 0.35 MiB/s (a higher prior sends
+	// 'small' back to 3 on the 483 ms link, a lower one sends v3.8.7 'deep'
+	// to the 5 it recorded at +17.5%), so 0.35 sits at the top of that band.
+	// The sweeps since v3.8.7 record a single-stream control of 0.43 to 0.47
+	// MiB/s; moving the prior toward that means refitting this constant with
+	// it, as the two are one fit. Small and deep remain two workloads one constant cannot
+	// pin to the same count on every link; the next sweep that disagrees
+	// should be read as that, not as a reason to edit a test.
+	uploadsInFlightPerConnection = 6
 
 	// probesInFlightPerConnection is the same number for bare metadata
 	// round-trips (the skip stats of an overlay redeploy, deletes). They hold
@@ -242,8 +272,10 @@ const (
 	// That table predates the pipelining change and was computed with
 	// uploadsInFlightPerConnection at 4. The two are a joint fit (see that
 	// constant): re-checked at its refitted 7 over the post-pipelining
-	// sweeps, every prior from 0.28 to 0.56 MiB/s stays inside the budget,
-	// so 0.35 still sits inside the flat region.
+	// sweeps, every prior from 0.28 to 0.56 MiB/s stayed inside the budget.
+	// At 6, the value the v3.9.0 sweep forced, the band is 0.30 to 0.35
+	// MiB/s, so 0.35 is now the top of it; see that constant before moving
+	// either number.
 	//
 	// Caveat worth carrying with the number: one host, one 13 ms path, and
 	// shaping.available is false in all 15 stored results. A prior fitted to a
