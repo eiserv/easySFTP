@@ -1,0 +1,2920 @@
+{
+  "schema_version": 2,
+  "kind": "release",
+  "version": "v3.9.1",
+  "label": null,
+  "official": true,
+  "recorded_at": "2026-12-25T15:23:04Z",
+  "commit": "7f9ab084621c8ad7f0eb83881b8f7653f1e203c4",
+  "run_url": "https://github.com/eiserv/easySFTP/actions/runs/51806442020",
+  "benchmark": {
+    "schema_version": 2,
+    "benchmark_kind": "standard",
+    "candidate_ref": "v3.9.1 (7f9ab08)",
+    "baseline_ref": "",
+    "repeats": 3,
+    "runner": "self-hosted, Linux 7.0.0-48-generic, 4 cpu",
+    "environment": {
+      "runner": "self-hosted",
+      "os": "Linux",
+      "kernel": "7.0.0-48-generic",
+      "arch": "x86_64",
+      "cpu_model": "Intel(R) Xeon(R) CPU           E5645  @ 2.40GHz",
+      "cpus": 4,
+      "go_version": "go1.26.7"
+    },
+    "link": {
+      "iface": null,
+      "shaping": {
+        "available": false,
+        "reason": "no profile asked for shaping, so it was never probed for",
+        "requested": [
+          "baseline"
+        ],
+        "applied": [
+          "baseline"
+        ]
+      },
+      "probes": [
+        {
+          "profile": "baseline",
+          "at": "start",
+          "schema_version": 1,
+          "note": "measured with x/crypto/ssh and pkg/sftp, not with easySFTP's uploader: this separates the line from easySFTP, not pkg/sftp from the line. rtt is a sequential no-op round-trip; control writes the same total payload once over one connection and once over several, both pipelined at 64 concurrent requests per file like the uploader itself (issue #276)",
+          "measured_at": "2026-12-25T15:23:41Z",
+          "handshake_ms": 406.35,
+          "rtt_ms": {
+            "p50": 12.88,
+            "p90": 13.02,
+            "min": 12.77,
+            "max": 13.02,
+            "samples": 21
+          },
+          "control": {
+            "streams": 4,
+            "bytes": 8388608,
+            "single_stream_mib_per_s": 0.25,
+            "n_stream_mib_per_s": 0.83,
+            "note": "both passes write the same total payload; the multi-stream pass splits it over separate SSH connections"
+          },
+          "host_load": {
+            "available": false,
+            "reason": "neither /proc/loadavg nor an exec channel is available; expected on an SFTP-only account"
+          },
+          "errors": []
+        },
+        {
+          "profile": "baseline",
+          "at": "end",
+          "schema_version": 1,
+          "note": "measured with x/crypto/ssh and pkg/sftp, not with easySFTP's uploader: this separates the line from easySFTP, not pkg/sftp from the line. rtt is a sequential no-op round-trip; control writes the same total payload once over one connection and once over several, both pipelined at 64 concurrent requests per file like the uploader itself (issue #276)",
+          "measured_at": "2026-12-25T15:27:58Z",
+          "handshake_ms": 385.76,
+          "rtt_ms": {
+            "p50": 12.96,
+            "p90": 13.32,
+            "min": 12.87,
+            "max": 15.76,
+            "samples": 21
+          },
+          "control": {
+            "streams": 4,
+            "bytes": 8388608,
+            "single_stream_mib_per_s": 0.35,
+            "n_stream_mib_per_s": 1.21,
+            "note": "both passes write the same total payload; the multi-stream pass splits it over separate SSH connections"
+          },
+          "host_load": {
+            "available": false,
+            "reason": "neither /proc/loadavg nor an exec channel is available; expected on an SFTP-only account"
+          },
+          "errors": []
+        }
+      ],
+      "note": "environment describes the runner and is the comparability key; link is measured and varies per run. Under a network ceiling a code delta cannot be interpreted."
+    },
+    "settings": "easySFTP defaults (no advanced.* overrides): connections auto, concurrency auto, request_concurrency auto, retries 2, timeout 30s, mode overlay",
+    "reference_label": "candidate",
+    "scenarios": {
+      "large": "2 files x 16 MiB",
+      "mixed": "40 x 16 KiB + 12 x 256 KiB + 4 x 2 MiB",
+      "small": "300 files x 4 KiB"
+    },
+    "note": "phases are wall clock and add up to the duration; operations are cumulative across parallel workers and do not",
+    "results": [
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "large",
+        "link_profile": "baseline",
+        "repeats": 3,
+        "failed_runs": 0,
+        "files": 2,
+        "bytes": 33554432,
+        "durations_ms": [
+          51069,
+          51195,
+          51344
+        ],
+        "median_ms": 51195,
+        "min_ms": 51069,
+        "max_ms": 51344,
+        "mad_ms": 126,
+        "duration_ms": {
+          "values": [
+            51069,
+            51195,
+            51344
+          ],
+          "median": 51195,
+          "min": 51069,
+          "max": 51344,
+          "mad": 126,
+          "samples": 3
+        },
+        "retries": 0,
+        "errors": 0,
+        "refused_connections": 0,
+        "process": {
+          "user_cpu_ms": 547.54,
+          "sys_cpu_ms": 631.99,
+          "cpu_percent": 2.29,
+          "max_rss_bytes": 9695232,
+          "go_total_alloc_bytes": 1530512,
+          "go_mallocs": 12433,
+          "go_gc_count": 0,
+          "go_gc_pause_total_ms": 0,
+          "go_peak_goroutines": 159,
+          "disk_read_bytes": 0,
+          "net_read_bytes": 80754,
+          "net_write_bytes": 33668868
+        },
+        "counters": {
+          "auto_changes": 0,
+          "auto_final_connections": 2,
+          "auto_initial_concurrency": 2,
+          "auto_initial_connections": 2,
+          "auto_initial_request_concurrency": 64,
+          "auto_spread_decreases": 0,
+          "auto_spread_increases": 0,
+          "bytes_uploaded": 33554432,
+          "config_concurrency": 2,
+          "config_connections": 2,
+          "config_request_concurrency": 64,
+          "connections_opened": 2,
+          "connections_pool_size": 8,
+          "connections_used": 2,
+          "dirs_deleted": 0,
+          "files_deleted": 0,
+          "files_skipped": 0,
+          "files_uploaded": 2,
+          "link_bdp_bytes": 4815,
+          "link_handshake_us": 381136,
+          "link_observed_stream_bytes_per_second": 331238,
+          "link_rtt_us": 13063,
+          "link_stream_bytes_per_second": 0,
+          "local_read_bytes": 33554432,
+          "workload_bytes": 33554432,
+          "workload_files": 2,
+          "workload_largest_bytes": 16777216,
+          "workload_p50_bytes": 16777216,
+          "workload_p90_bytes": 16777216,
+          "workload_probes": 0,
+          "workload_small_files": 0
+        },
+        "phases": [
+          {
+            "name": "upload",
+            "median_ms": 50650.02
+          },
+          {
+            "name": "connect",
+            "median_ms": 420.35
+          },
+          {
+            "name": "sweep_stale_temps",
+            "median_ms": 52.96
+          },
+          {
+            "name": "create_dirs",
+            "median_ms": 39.24
+          },
+          {
+            "name": "cleanup",
+            "median_ms": 13.35
+          },
+          {
+            "name": "local_scan",
+            "median_ms": 0.39
+          }
+        ],
+        "operations": [
+          {
+            "name": "file_upload",
+            "count": 2,
+            "median_total_ms": 94650.83,
+            "avg_ms": 47325.42,
+            "p50_ms": 50649.9,
+            "p90_ms": 50649.9,
+            "p99_ms": 50649.9,
+            "max_ms": 50649.9,
+            "errors": 0
+          },
+          {
+            "name": "sftp_write",
+            "count": 2,
+            "median_total_ms": 94125.69,
+            "avg_ms": 47062.85,
+            "p50_ms": 50197.28,
+            "p90_ms": 50197.28,
+            "p99_ms": 50197.28,
+            "max_ms": 50197.28,
+            "errors": 0
+          },
+          {
+            "name": "ssh_connect",
+            "count": 1,
+            "median_total_ms": 381.14,
+            "avg_ms": 381.14,
+            "p50_ms": 381.14,
+            "p90_ms": 381.14,
+            "p99_ms": 381.14,
+            "max_ms": 381.14,
+            "errors": 0
+          },
+          {
+            "name": "sftp_readdir",
+            "count": 3,
+            "median_total_ms": 158.11,
+            "avg_ms": 52.7,
+            "p50_ms": 52.69,
+            "p90_ms": 52.83,
+            "p99_ms": 52.83,
+            "max_ms": 52.83,
+            "errors": 0
+          },
+          {
+            "name": "sftp_mkdirall",
+            "count": 2,
+            "median_total_ms": 78.13,
+            "avg_ms": 39.07,
+            "p50_ms": 39.09,
+            "p90_ms": 39.09,
+            "p99_ms": 39.09,
+            "max_ms": 39.09,
+            "errors": 0
+          },
+          {
+            "name": "sftp_realpath",
+            "count": 3,
+            "median_total_ms": 39.19,
+            "avg_ms": 13.06,
+            "p50_ms": 13.02,
+            "p90_ms": 13.3,
+            "p99_ms": 13.3,
+            "max_ms": 13.3,
+            "errors": 0
+          },
+          {
+            "name": "sftp_rename",
+            "count": 2,
+            "median_total_ms": 26.77,
+            "avg_ms": 13.39,
+            "p50_ms": 13.44,
+            "p90_ms": 13.44,
+            "p99_ms": 13.44,
+            "max_ms": 13.44,
+            "errors": 0
+          },
+          {
+            "name": "sftp_chmod",
+            "count": 2,
+            "median_total_ms": 26.52,
+            "avg_ms": 13.26,
+            "p50_ms": 13.4,
+            "p90_ms": 13.4,
+            "p99_ms": 13.4,
+            "max_ms": 13.4,
+            "errors": 0
+          },
+          {
+            "name": "sftp_open",
+            "count": 2,
+            "median_total_ms": 26.52,
+            "avg_ms": 13.26,
+            "p50_ms": 13.34,
+            "p90_ms": 13.34,
+            "p99_ms": 13.34,
+            "max_ms": 13.34,
+            "errors": 0
+          }
+        ],
+        "mib_per_s": 0.63,
+        "files_per_s": 0.04
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "mixed",
+        "link_profile": "baseline",
+        "repeats": 3,
+        "failed_runs": 0,
+        "files": 56,
+        "bytes": 12189696,
+        "durations_ms": [
+          15750,
+          9584,
+          11725
+        ],
+        "median_ms": 11725,
+        "min_ms": 9584,
+        "max_ms": 15750,
+        "mad_ms": 2141,
+        "duration_ms": {
+          "values": [
+            15750,
+            9584,
+            11725
+          ],
+          "median": 11725,
+          "min": 9584,
+          "max": 15750,
+          "mad": 2141,
+          "samples": 3
+        },
+        "retries": 0,
+        "errors": 0,
+        "refused_connections": 0,
+        "process": {
+          "user_cpu_ms": 249.3,
+          "sys_cpu_ms": 337.62,
+          "cpu_percent": 5.08,
+          "max_rss_bytes": 15331328,
+          "go_total_alloc_bytes": 5890616,
+          "go_mallocs": 22980,
+          "go_gc_count": 3,
+          "go_gc_pause_total_ms": 1.312726,
+          "go_peak_goroutines": 1321,
+          "disk_read_bytes": 0,
+          "net_read_bytes": 72520,
+          "net_write_bytes": 12288540
+        },
+        "counters": {
+          "auto_changes": 0,
+          "auto_final_connections": 8,
+          "auto_initial_concurrency": 56,
+          "auto_initial_connections": 8,
+          "auto_initial_request_concurrency": 64,
+          "auto_spread_decreases": 0,
+          "auto_spread_increases": 0,
+          "bytes_uploaded": 12189696,
+          "config_concurrency": 56,
+          "config_connections": 8,
+          "config_request_concurrency": 64,
+          "connections_opened": 8,
+          "connections_pool_size": 8,
+          "connections_used": 8,
+          "dirs_deleted": 0,
+          "files_deleted": 0,
+          "files_skipped": 0,
+          "files_uploaded": 56,
+          "link_bdp_bytes": 4772,
+          "link_handshake_us": 393138,
+          "link_observed_stream_bytes_per_second": 139398,
+          "link_rtt_us": 12946,
+          "link_stream_bytes_per_second": 0,
+          "local_read_bytes": 12189696,
+          "workload_bytes": 12189696,
+          "workload_files": 56,
+          "workload_largest_bytes": 2097152,
+          "workload_p50_bytes": 16384,
+          "workload_p90_bytes": 262144,
+          "workload_probes": 0,
+          "workload_small_files": 40
+        },
+        "phases": [
+          {
+            "name": "upload",
+            "median_ms": 10930.78
+          },
+          {
+            "name": "connect",
+            "median_ms": 436
+          },
+          {
+            "name": "sweep_stale_temps",
+            "median_ms": 65.89
+          },
+          {
+            "name": "create_dirs",
+            "median_ms": 52.99
+          },
+          {
+            "name": "cleanup",
+            "median_ms": 14.63
+          },
+          {
+            "name": "local_scan",
+            "median_ms": 1.59
+          }
+        ],
+        "operations": [
+          {
+            "name": "file_upload",
+            "count": 56,
+            "median_total_ms": 231158.11,
+            "avg_ms": 4127.82,
+            "p50_ms": 4424.93,
+            "p90_ms": 7400.96,
+            "p99_ms": 10929.8,
+            "max_ms": 10929.8,
+            "errors": 0
+          },
+          {
+            "name": "sftp_write",
+            "count": 56,
+            "median_total_ms": 101328.03,
+            "avg_ms": 1809.43,
+            "p50_ms": 1151.23,
+            "p90_ms": 3671.95,
+            "p99_ms": 8141.3,
+            "max_ms": 8141.3,
+            "errors": 0
+          },
+          {
+            "name": "sftp_chmod",
+            "count": 56,
+            "median_total_ms": 28555.25,
+            "avg_ms": 509.92,
+            "p50_ms": 458.19,
+            "p90_ms": 1164.1,
+            "p99_ms": 1448.16,
+            "max_ms": 1448.16,
+            "errors": 0
+          },
+          {
+            "name": "sftp_rename",
+            "count": 56,
+            "median_total_ms": 22915.14,
+            "avg_ms": 409.2,
+            "p50_ms": 384.47,
+            "p90_ms": 1029.9,
+            "p99_ms": 1414.62,
+            "max_ms": 1414.62,
+            "errors": 0
+          },
+          {
+            "name": "sftp_open",
+            "count": 56,
+            "median_total_ms": 808.53,
+            "avg_ms": 14.44,
+            "p50_ms": 14.09,
+            "p90_ms": 15.31,
+            "p99_ms": 19.68,
+            "max_ms": 19.68,
+            "errors": 0
+          },
+          {
+            "name": "sftp_readdir",
+            "count": 9,
+            "median_total_ms": 552.46,
+            "avg_ms": 61.38,
+            "p50_ms": 65.14,
+            "p90_ms": 65.63,
+            "p99_ms": 65.63,
+            "max_ms": 65.63,
+            "errors": 0
+          },
+          {
+            "name": "ssh_connect",
+            "count": 1,
+            "median_total_ms": 393.14,
+            "avg_ms": 393.14,
+            "p50_ms": 393.14,
+            "p90_ms": 393.14,
+            "p99_ms": 393.14,
+            "max_ms": 393.14,
+            "errors": 0
+          },
+          {
+            "name": "sftp_mkdirall",
+            "count": 8,
+            "median_total_ms": 383.95,
+            "avg_ms": 47.99,
+            "p50_ms": 52.6,
+            "p90_ms": 52.8,
+            "p99_ms": 52.8,
+            "max_ms": 52.8,
+            "errors": 0
+          },
+          {
+            "name": "sftp_realpath",
+            "count": 3,
+            "median_total_ms": 38.99,
+            "avg_ms": 13,
+            "p50_ms": 12.94,
+            "p90_ms": 13.2,
+            "p99_ms": 13.2,
+            "max_ms": 13.2,
+            "errors": 0
+          }
+        ],
+        "mib_per_s": 0.99,
+        "files_per_s": 4.78
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "small",
+        "link_profile": "baseline",
+        "repeats": 3,
+        "failed_runs": 0,
+        "files": 300,
+        "bytes": 1228800,
+        "durations_ms": [
+          5681,
+          5556,
+          5588
+        ],
+        "median_ms": 5588,
+        "min_ms": 5556,
+        "max_ms": 5681,
+        "mad_ms": 32,
+        "duration_ms": {
+          "values": [
+            5681,
+            5556,
+            5588
+          ],
+          "median": 5588,
+          "min": 5556,
+          "max": 5681,
+          "mad": 32,
+          "samples": 3
+        },
+        "retries": 0,
+        "errors": 0,
+        "refused_connections": 0,
+        "process": {
+          "user_cpu_ms": 249.23,
+          "sys_cpu_ms": 317.51,
+          "cpu_percent": 10.17,
+          "max_rss_bytes": 14376960,
+          "go_total_alloc_bytes": 13090704,
+          "go_mallocs": 37269,
+          "go_gc_count": 5,
+          "go_gc_pause_total_ms": 3.684178,
+          "go_peak_goroutines": 285,
+          "disk_read_bytes": 0,
+          "net_read_bytes": 110536,
+          "net_write_bytes": 1449164
+        },
+        "counters": {
+          "auto_changes": 0,
+          "auto_final_connections": 4,
+          "auto_initial_concurrency": 64,
+          "auto_initial_connections": 4,
+          "auto_initial_request_concurrency": 16,
+          "auto_spread_decreases": 0,
+          "auto_spread_increases": 0,
+          "bytes_uploaded": 1228800,
+          "config_concurrency": 64,
+          "config_connections": 4,
+          "config_request_concurrency": 16,
+          "connections_opened": 4,
+          "connections_pool_size": 8,
+          "connections_used": 4,
+          "dirs_deleted": 0,
+          "files_deleted": 0,
+          "files_skipped": 0,
+          "files_uploaded": 300,
+          "link_bdp_bytes": 4783,
+          "link_handshake_us": 384632,
+          "link_observed_stream_bytes_per_second": 0,
+          "link_rtt_us": 12977,
+          "link_stream_bytes_per_second": 0,
+          "local_read_bytes": 1228800,
+          "workload_bytes": 1228800,
+          "workload_files": 300,
+          "workload_largest_bytes": 4096,
+          "workload_p50_bytes": 4096,
+          "workload_p90_bytes": 4096,
+          "workload_probes": 0,
+          "workload_small_files": 300
+        },
+        "phases": [
+          {
+            "name": "upload",
+            "median_ms": 5020.54
+          },
+          {
+            "name": "connect",
+            "median_ms": 423.54
+          },
+          {
+            "name": "sweep_stale_temps",
+            "median_ms": 60.24
+          },
+          {
+            "name": "create_dirs",
+            "median_ms": 44.57
+          },
+          {
+            "name": "cleanup",
+            "median_ms": 13.64
+          },
+          {
+            "name": "local_scan",
+            "median_ms": 6.05
+          }
+        ],
+        "operations": [
+          {
+            "name": "file_upload",
+            "count": 300,
+            "median_total_ms": 270233.69,
+            "avg_ms": 900.78,
+            "p50_ms": 550.87,
+            "p90_ms": 2491.35,
+            "p99_ms": 2796.96,
+            "max_ms": 3012.26,
+            "errors": 0
+          },
+          {
+            "name": "sftp_write",
+            "count": 300,
+            "median_total_ms": 105583.41,
+            "avg_ms": 351.94,
+            "p50_ms": 178.47,
+            "p90_ms": 833.37,
+            "p99_ms": 1722.33,
+            "max_ms": 1812.54,
+            "errors": 0
+          },
+          {
+            "name": "sftp_rename",
+            "count": 300,
+            "median_total_ms": 42101.31,
+            "avg_ms": 140.34,
+            "p50_ms": 44.19,
+            "p90_ms": 446.14,
+            "p99_ms": 1275.93,
+            "max_ms": 1287.95,
+            "errors": 0
+          },
+          {
+            "name": "sftp_open",
+            "count": 300,
+            "median_total_ms": 32107.27,
+            "avg_ms": 107.02,
+            "p50_ms": 39.27,
+            "p90_ms": 354.12,
+            "p99_ms": 800.72,
+            "max_ms": 1268.33,
+            "errors": 0
+          },
+          {
+            "name": "sftp_chmod",
+            "count": 300,
+            "median_total_ms": 27389.62,
+            "avg_ms": 91.3,
+            "p50_ms": 56.43,
+            "p90_ms": 230.2,
+            "p99_ms": 661.17,
+            "max_ms": 1169.97,
+            "errors": 0
+          },
+          {
+            "name": "sftp_readdir",
+            "count": 9,
+            "median_total_ms": 484.7,
+            "avg_ms": 53.86,
+            "p50_ms": 52.29,
+            "p90_ms": 59.8,
+            "p99_ms": 59.8,
+            "max_ms": 59.8,
+            "errors": 0
+          },
+          {
+            "name": "ssh_connect",
+            "count": 1,
+            "median_total_ms": 384.63,
+            "avg_ms": 384.63,
+            "p50_ms": 384.63,
+            "p90_ms": 384.63,
+            "p99_ms": 384.63,
+            "max_ms": 384.63,
+            "errors": 0
+          },
+          {
+            "name": "sftp_mkdirall",
+            "count": 8,
+            "median_total_ms": 351.95,
+            "avg_ms": 43.99,
+            "p50_ms": 44.04,
+            "p90_ms": 44.33,
+            "p99_ms": 44.33,
+            "max_ms": 44.33,
+            "errors": 0
+          },
+          {
+            "name": "sftp_realpath",
+            "count": 3,
+            "median_total_ms": 38.88,
+            "avg_ms": 12.96,
+            "p50_ms": 12.98,
+            "p90_ms": 13.09,
+            "p99_ms": 13.09,
+            "max_ms": 13.09,
+            "errors": 0
+          }
+        ],
+        "mib_per_s": 0.21,
+        "files_per_s": 53.69
+      }
+    ],
+    "deletes": [
+      {
+        "label": "candidate",
+        "scenario": "large",
+        "link_profile": "baseline",
+        "sweeps": 2,
+        "failed_sweeps": 0,
+        "files_deleted": 2,
+        "durations_ms": [
+          549,
+          540
+        ],
+        "median_ms": 540,
+        "min_ms": 540,
+        "max_ms": 549,
+        "mad_ms": 0,
+        "phases": [
+          {
+            "name": "connect",
+            "median_ms": 390.26
+          },
+          {
+            "name": "remote_scan",
+            "median_ms": 105.22
+          },
+          {
+            "name": "delete_sweep",
+            "median_ms": 27.95
+          },
+          {
+            "name": "cleanup",
+            "median_ms": 13.15
+          },
+          {
+            "name": "local_scan",
+            "median_ms": 0.29
+          },
+          {
+            "name": "upload",
+            "median_ms": 0.01
+          },
+          {
+            "name": "create_dirs",
+            "median_ms": 0
+          }
+        ],
+        "operations": [
+          {
+            "name": "ssh_connect",
+            "count": 1,
+            "median_total_ms": 390.25,
+            "avg_ms": 390.25,
+            "p50_ms": 390.25,
+            "p90_ms": 390.25,
+            "p99_ms": 390.25,
+            "max_ms": 390.25,
+            "errors": 0
+          },
+          {
+            "name": "sftp_readdir",
+            "count": 3,
+            "median_total_ms": 157.43,
+            "avg_ms": 52.48,
+            "p50_ms": 52.46,
+            "p90_ms": 52.63,
+            "p99_ms": 52.63,
+            "max_ms": 52.63,
+            "errors": 0
+          },
+          {
+            "name": "sftp_rmdir",
+            "count": 2,
+            "median_total_ms": 27.34,
+            "avg_ms": 13.67,
+            "p50_ms": 13.9,
+            "p90_ms": 13.9,
+            "p99_ms": 13.9,
+            "max_ms": 13.9,
+            "errors": 0
+          },
+          {
+            "name": "sftp_remove",
+            "count": 2,
+            "median_total_ms": 27.03,
+            "avg_ms": 13.52,
+            "p50_ms": 13.56,
+            "p90_ms": 13.56,
+            "p99_ms": 13.56,
+            "max_ms": 13.56,
+            "errors": 0
+          }
+        ],
+        "deletes_per_s": 3.7
+      },
+      {
+        "label": "candidate",
+        "scenario": "mixed",
+        "link_profile": "baseline",
+        "sweeps": 2,
+        "failed_sweeps": 0,
+        "files_deleted": 56,
+        "durations_ms": [
+          674,
+          606
+        ],
+        "median_ms": 606,
+        "min_ms": 606,
+        "max_ms": 674,
+        "mad_ms": 0,
+        "phases": [
+          {
+            "name": "connect",
+            "median_ms": 419.5
+          },
+          {
+            "name": "remote_scan",
+            "median_ms": 107.33
+          },
+          {
+            "name": "delete_sweep",
+            "median_ms": 65.53
+          },
+          {
+            "name": "cleanup",
+            "median_ms": 13.3
+          },
+          {
+            "name": "local_scan",
+            "median_ms": 0.18
+          },
+          {
+            "name": "create_dirs",
+            "median_ms": 0.01
+          },
+          {
+            "name": "upload",
+            "median_ms": 0.01
+          }
+        ],
+        "operations": [
+          {
+            "name": "sftp_remove",
+            "count": 56,
+            "median_total_ms": 1716.08,
+            "avg_ms": 30.64,
+            "p50_ms": 26.4,
+            "p90_ms": 46.21,
+            "p99_ms": 46.96,
+            "max_ms": 46.96,
+            "errors": 0
+          },
+          {
+            "name": "sftp_readdir",
+            "count": 9,
+            "median_total_ms": 478.48,
+            "avg_ms": 53.16,
+            "p50_ms": 52.41,
+            "p90_ms": 55.41,
+            "p99_ms": 55.41,
+            "max_ms": 55.41,
+            "errors": 0
+          },
+          {
+            "name": "ssh_connect",
+            "count": 1,
+            "median_total_ms": 419.5,
+            "avg_ms": 419.5,
+            "p50_ms": 419.5,
+            "p90_ms": 419.5,
+            "p99_ms": 419.5,
+            "max_ms": 419.5,
+            "errors": 0
+          },
+          {
+            "name": "sftp_rmdir",
+            "count": 8,
+            "median_total_ms": 116.24,
+            "avg_ms": 14.53,
+            "p50_ms": 14.27,
+            "p90_ms": 16.45,
+            "p99_ms": 16.45,
+            "max_ms": 16.45,
+            "errors": 0
+          }
+        ],
+        "deletes_per_s": 92.41
+      },
+      {
+        "label": "candidate",
+        "scenario": "small",
+        "link_profile": "baseline",
+        "sweeps": 2,
+        "failed_sweeps": 0,
+        "files_deleted": 300,
+        "durations_ms": [
+          745,
+          754
+        ],
+        "median_ms": 745,
+        "min_ms": 745,
+        "max_ms": 754,
+        "mad_ms": 0,
+        "phases": [
+          {
+            "name": "connect",
+            "median_ms": 387.41
+          },
+          {
+            "name": "delete_sweep",
+            "median_ms": 201.2
+          },
+          {
+            "name": "remote_scan",
+            "median_ms": 119.08
+          },
+          {
+            "name": "cleanup",
+            "median_ms": 13.25
+          },
+          {
+            "name": "local_scan",
+            "median_ms": 0.15
+          },
+          {
+            "name": "create_dirs",
+            "median_ms": 0.01
+          },
+          {
+            "name": "upload",
+            "median_ms": 0.01
+          }
+        ],
+        "operations": [
+          {
+            "name": "sftp_remove",
+            "count": 300,
+            "median_total_ms": 9991.13,
+            "avg_ms": 33.3,
+            "p50_ms": 35.12,
+            "p90_ms": 44.79,
+            "p99_ms": 50.54,
+            "max_ms": 51.27,
+            "errors": 0
+          },
+          {
+            "name": "sftp_readdir",
+            "count": 9,
+            "median_total_ms": 523.33,
+            "avg_ms": 58.15,
+            "p50_ms": 57.5,
+            "p90_ms": 66.27,
+            "p99_ms": 66.27,
+            "max_ms": 66.27,
+            "errors": 0
+          },
+          {
+            "name": "ssh_connect",
+            "count": 1,
+            "median_total_ms": 387.4,
+            "avg_ms": 387.4,
+            "p50_ms": 387.4,
+            "p90_ms": 387.4,
+            "p99_ms": 387.4,
+            "max_ms": 387.4,
+            "errors": 0
+          },
+          {
+            "name": "sftp_rmdir",
+            "count": 8,
+            "median_total_ms": 193.83,
+            "avg_ms": 24.23,
+            "p50_ms": 26.82,
+            "p90_ms": 29.96,
+            "p99_ms": 29.96,
+            "max_ms": 29.96,
+            "errors": 0
+          }
+        ],
+        "deletes_per_s": 402.68
+      }
+    ],
+    "comparison": [],
+    "runs": [
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "small",
+        "link_profile": "baseline",
+        "repeat": 1,
+        "exit_code": 0,
+        "duration_ms": 5681,
+        "files": 300,
+        "bytes": 1228800,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 5682.95,
+            "user_cpu_ms": 249.23,
+            "sys_cpu_ms": 328.99,
+            "cpu_percent": 10.17,
+            "max_rss_bytes": 14807040,
+            "go_total_alloc_bytes": 13104288,
+            "go_mallocs": 37423,
+            "go_heap_sys_bytes": 10518528,
+            "go_gc_count": 5,
+            "go_gc_pause_total_ms": 4.077487,
+            "go_peak_goroutines": 284,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 73728,
+            "net_read_bytes": 111312,
+            "net_write_bytes": 1449164
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 5153.05,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 407.63,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 60.24,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 40.31,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 13.64,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 5.86,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 270102.73,
+              "avg_ms": 900.34,
+              "min_ms": 109.66,
+              "p50_ms": 524.64,
+              "p90_ms": 2637.8,
+              "p99_ms": 3031.2,
+              "max_ms": 3136.48
+            },
+            {
+              "name": "sftp_write",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 92752.28,
+              "avg_ms": 309.17,
+              "min_ms": 38.55,
+              "p50_ms": 178.47,
+              "p90_ms": 523.93,
+              "p99_ms": 2359.68,
+              "max_ms": 2422.88
+            },
+            {
+              "name": "sftp_open",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 59280.78,
+              "avg_ms": 197.6,
+              "min_ms": 12.82,
+              "p50_ms": 39.27,
+              "p90_ms": 600.18,
+              "p99_ms": 2044.75,
+              "max_ms": 2133.45
+            },
+            {
+              "name": "sftp_rename",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 43627.19,
+              "avg_ms": 145.42,
+              "min_ms": 12.78,
+              "p50_ms": 44.19,
+              "p90_ms": 228.63,
+              "p99_ms": 2026.21,
+              "max_ms": 2026.41
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 27389.62,
+              "avg_ms": 91.3,
+              "min_ms": 12.7,
+              "p50_ms": 56.05,
+              "p90_ms": 142.1,
+              "p99_ms": 661.17,
+              "max_ms": 1971.63
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 9,
+              "errors": 0,
+              "total_ms": 484.7,
+              "avg_ms": 53.86,
+              "min_ms": 51.81,
+              "p50_ms": 52.29,
+              "p90_ms": 59.8,
+              "p99_ms": 59.8,
+              "max_ms": 59.8
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 369.14,
+              "avg_ms": 369.14,
+              "min_ms": 369.14,
+              "p50_ms": 369.14,
+              "p90_ms": 369.14,
+              "p99_ms": 369.14,
+              "max_ms": 369.14
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 8,
+              "errors": 0,
+              "total_ms": 316.19,
+              "avg_ms": 39.52,
+              "min_ms": 38.73,
+              "p50_ms": 39.66,
+              "p90_ms": 39.91,
+              "p99_ms": 39.91,
+              "max_ms": 39.91
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 38.43,
+              "avg_ms": 12.81,
+              "min_ms": 12.72,
+              "p50_ms": 12.84,
+              "p90_ms": 12.87,
+              "p99_ms": 12.87,
+              "max_ms": 12.87
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 4,
+            "auto_initial_concurrency": 64,
+            "auto_initial_connections": 4,
+            "auto_initial_request_concurrency": 16,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 1228800,
+            "config_concurrency": 64,
+            "config_connections": 4,
+            "config_request_concurrency": 16,
+            "connections_opened": 4,
+            "connections_pool_size": 8,
+            "connections_used": 4,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 300,
+            "link_bdp_bytes": 4733,
+            "link_handshake_us": 369140,
+            "link_observed_stream_bytes_per_second": 0,
+            "link_rtt_us": 12839,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 1228800,
+            "workload_bytes": 1228800,
+            "workload_files": 300,
+            "workload_largest_bytes": 4096,
+            "workload_p50_bytes": 4096,
+            "workload_p90_bytes": 4096,
+            "workload_probes": 0,
+            "workload_small_files": 300
+          }
+        }
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "small",
+        "link_profile": "baseline",
+        "repeat": 2,
+        "exit_code": 0,
+        "duration_ms": 5556,
+        "files": 300,
+        "bytes": 1228800,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 5557.45,
+            "user_cpu_ms": 287.77,
+            "sys_cpu_ms": 302.57,
+            "cpu_percent": 10.62,
+            "max_rss_bytes": 14376960,
+            "go_total_alloc_bytes": 13055816,
+            "go_mallocs": 37269,
+            "go_heap_sys_bytes": 10616832,
+            "go_gc_count": 5,
+            "go_gc_pause_total_ms": 3.684178,
+            "go_peak_goroutines": 285,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 73728,
+            "net_read_bytes": 110536,
+            "net_write_bytes": 1449164
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 4981.9,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 448.58,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 52.98,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 52.74,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 13.56,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 6.05,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 275809.83,
+              "avg_ms": 919.37,
+              "min_ms": 105.53,
+              "p50_ms": 629.18,
+              "p90_ms": 2033.01,
+              "p99_ms": 2595.05,
+              "max_ms": 2605.48
+            },
+            {
+              "name": "sftp_write",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 105583.41,
+              "avg_ms": 351.94,
+              "min_ms": 49.82,
+              "p50_ms": 220.47,
+              "p90_ms": 890.68,
+              "p99_ms": 906.14,
+              "max_ms": 941.32
+            },
+            {
+              "name": "sftp_rename",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 39816.9,
+              "avg_ms": 132.72,
+              "min_ms": 12.83,
+              "p50_ms": 44.25,
+              "p90_ms": 446.14,
+              "p99_ms": 796.49,
+              "max_ms": 796.54
+            },
+            {
+              "name": "sftp_open",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 32107.27,
+              "avg_ms": 107.02,
+              "min_ms": 12.75,
+              "p50_ms": 41.31,
+              "p90_ms": 354.12,
+              "p99_ms": 800.72,
+              "max_ms": 807.86
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 26344.3,
+              "avg_ms": 87.81,
+              "min_ms": 12.61,
+              "p50_ms": 59.49,
+              "p90_ms": 230.2,
+              "p99_ms": 492.26,
+              "max_ms": 850.56
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 9,
+              "errors": 0,
+              "total_ms": 467.99,
+              "avg_ms": 52,
+              "min_ms": 51.32,
+              "p50_ms": 52.17,
+              "p90_ms": 52.54,
+              "p99_ms": 52.54,
+              "max_ms": 52.54
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 8,
+              "errors": 0,
+              "total_ms": 416.79,
+              "avg_ms": 52.1,
+              "min_ms": 51.49,
+              "p50_ms": 52.26,
+              "p90_ms": 52.66,
+              "p99_ms": 52.66,
+              "max_ms": 52.66
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 409.34,
+              "avg_ms": 409.34,
+              "min_ms": 409.34,
+              "p50_ms": 409.34,
+              "p90_ms": 409.34,
+              "p99_ms": 409.34,
+              "max_ms": 409.34
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 39.21,
+              "avg_ms": 13.07,
+              "min_ms": 12.94,
+              "p50_ms": 12.98,
+              "p90_ms": 13.3,
+              "p99_ms": 13.3,
+              "max_ms": 13.3
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 4,
+            "auto_initial_concurrency": 64,
+            "auto_initial_connections": 4,
+            "auto_initial_request_concurrency": 16,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 1228800,
+            "config_concurrency": 64,
+            "config_connections": 4,
+            "config_request_concurrency": 16,
+            "connections_opened": 4,
+            "connections_pool_size": 8,
+            "connections_used": 4,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 300,
+            "link_bdp_bytes": 4783,
+            "link_handshake_us": 409339,
+            "link_observed_stream_bytes_per_second": 0,
+            "link_rtt_us": 12977,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 1228800,
+            "workload_bytes": 1228800,
+            "workload_files": 300,
+            "workload_largest_bytes": 4096,
+            "workload_p50_bytes": 4096,
+            "workload_p90_bytes": 4096,
+            "workload_probes": 0,
+            "workload_small_files": 300
+          }
+        }
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "small",
+        "link_profile": "baseline",
+        "repeat": 3,
+        "exit_code": 0,
+        "duration_ms": 5588,
+        "files": 300,
+        "bytes": 1228800,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 5594.95,
+            "user_cpu_ms": 249,
+            "sys_cpu_ms": 317.51,
+            "cpu_percent": 10.13,
+            "max_rss_bytes": 14151680,
+            "go_total_alloc_bytes": 13090704,
+            "go_mallocs": 37229,
+            "go_heap_sys_bytes": 10452992,
+            "go_gc_count": 5,
+            "go_gc_pause_total_ms": 2.629856,
+            "go_peak_goroutines": 205,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 73728,
+            "net_read_bytes": 110372,
+            "net_write_bytes": 1449164
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 5020.54,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 423.54,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 77.79,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 44.57,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 13.67,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 7.58,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 270233.69,
+              "avg_ms": 900.78,
+              "min_ms": 101.5,
+              "p50_ms": 550.87,
+              "p90_ms": 2491.35,
+              "p99_ms": 2796.96,
+              "max_ms": 3012.26
+            },
+            {
+              "name": "sftp_write",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 109424.33,
+              "avg_ms": 364.75,
+              "min_ms": 38.28,
+              "p50_ms": 144.63,
+              "p90_ms": 833.37,
+              "p99_ms": 1722.33,
+              "max_ms": 1812.54
+            },
+            {
+              "name": "sftp_rename",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 42101.31,
+              "avg_ms": 140.34,
+              "min_ms": 12.69,
+              "p50_ms": 37.89,
+              "p90_ms": 638.21,
+              "p99_ms": 1275.93,
+              "max_ms": 1287.95
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 37247.19,
+              "avg_ms": 124.16,
+              "min_ms": 12.76,
+              "p50_ms": 56.43,
+              "p90_ms": 400.86,
+              "p99_ms": 1136.72,
+              "max_ms": 1169.97
+            },
+            {
+              "name": "sftp_open",
+              "count": 300,
+              "errors": 0,
+              "total_ms": 29970.85,
+              "avg_ms": 99.9,
+              "min_ms": 12.84,
+              "p50_ms": 38.47,
+              "p90_ms": 342.92,
+              "p99_ms": 706.11,
+              "max_ms": 1268.33
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 9,
+              "errors": 0,
+              "total_ms": 636.38,
+              "avg_ms": 70.71,
+              "min_ms": 64.78,
+              "p50_ms": 65.51,
+              "p90_ms": 77.51,
+              "p99_ms": 77.51,
+              "max_ms": 77.51
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 384.63,
+              "avg_ms": 384.63,
+              "min_ms": 384.63,
+              "p50_ms": 384.63,
+              "p90_ms": 384.63,
+              "p99_ms": 384.63,
+              "max_ms": 384.63
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 8,
+              "errors": 0,
+              "total_ms": 351.95,
+              "avg_ms": 43.99,
+              "min_ms": 43.71,
+              "p50_ms": 44.04,
+              "p90_ms": 44.33,
+              "p99_ms": 44.33,
+              "max_ms": 44.33
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 38.88,
+              "avg_ms": 12.96,
+              "min_ms": 12.81,
+              "p50_ms": 12.98,
+              "p90_ms": 13.09,
+              "p99_ms": 13.09,
+              "max_ms": 13.09
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 4,
+            "auto_initial_concurrency": 64,
+            "auto_initial_connections": 4,
+            "auto_initial_request_concurrency": 16,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 1228800,
+            "config_concurrency": 64,
+            "config_connections": 4,
+            "config_request_concurrency": 16,
+            "connections_opened": 4,
+            "connections_pool_size": 8,
+            "connections_used": 4,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 300,
+            "link_bdp_bytes": 4785,
+            "link_handshake_us": 384632,
+            "link_observed_stream_bytes_per_second": 0,
+            "link_rtt_us": 12980,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 1228800,
+            "workload_bytes": 1228800,
+            "workload_files": 300,
+            "workload_largest_bytes": 4096,
+            "workload_p50_bytes": 4096,
+            "workload_p90_bytes": 4096,
+            "workload_probes": 0,
+            "workload_small_files": 300
+          }
+        }
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "mixed",
+        "link_profile": "baseline",
+        "repeat": 1,
+        "exit_code": 0,
+        "duration_ms": 15750,
+        "files": 56,
+        "bytes": 12189696,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 15751.56,
+            "user_cpu_ms": 358.32,
+            "sys_cpu_ms": 337.62,
+            "cpu_percent": 4.42,
+            "max_rss_bytes": 15331328,
+            "go_total_alloc_bytes": 6042256,
+            "go_mallocs": 23023,
+            "go_heap_sys_bytes": 9011200,
+            "go_gc_count": 3,
+            "go_gc_pause_total_ms": 2.627256,
+            "go_peak_goroutines": 1321,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 139264,
+            "net_read_bytes": 72572,
+            "net_write_bytes": 12288540
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 15185.15,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 429.64,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 65.89,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 52.99,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 14.63,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 1.48,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 307748.65,
+              "avg_ms": 5495.51,
+              "min_ms": 643.59,
+              "p50_ms": 5186.19,
+              "p90_ms": 8421.97,
+              "p99_ms": 15183.46,
+              "max_ms": 15183.46
+            },
+            {
+              "name": "sftp_write",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 140096.36,
+              "avg_ms": 2501.72,
+              "min_ms": 548.97,
+              "p50_ms": 1403.59,
+              "p90_ms": 4553.06,
+              "p99_ms": 12300.85,
+              "max_ms": 12300.85
+            },
+            {
+              "name": "sftp_rename",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 39750.5,
+              "avg_ms": 709.83,
+              "min_ms": 12.84,
+              "p50_ms": 726.9,
+              "p90_ms": 1952.95,
+              "p99_ms": 2123.2,
+              "max_ms": 2123.2
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 35468.86,
+              "avg_ms": 633.37,
+              "min_ms": 12.72,
+              "p50_ms": 605.41,
+              "p90_ms": 1446.46,
+              "p99_ms": 2257.22,
+              "max_ms": 2257.22
+            },
+            {
+              "name": "sftp_open",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 798.92,
+              "avg_ms": 14.27,
+              "min_ms": 12.9,
+              "p50_ms": 13.79,
+              "p90_ms": 15.11,
+              "p99_ms": 19.68,
+              "max_ms": 19.68
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 9,
+              "errors": 0,
+              "total_ms": 552.46,
+              "avg_ms": 61.38,
+              "min_ms": 52.75,
+              "p50_ms": 65.14,
+              "p90_ms": 65.63,
+              "p99_ms": 65.63,
+              "max_ms": 65.63
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 390.63,
+              "avg_ms": 390.63,
+              "min_ms": 390.63,
+              "p50_ms": 390.63,
+              "p90_ms": 390.63,
+              "p99_ms": 390.63,
+              "max_ms": 390.63
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 8,
+              "errors": 0,
+              "total_ms": 383.95,
+              "avg_ms": 47.99,
+              "min_ms": 39.79,
+              "p50_ms": 52.6,
+              "p90_ms": 52.8,
+              "p99_ms": 52.8,
+              "max_ms": 52.8
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 38.99,
+              "avg_ms": 13,
+              "min_ms": 12.84,
+              "p50_ms": 12.96,
+              "p90_ms": 13.18,
+              "p99_ms": 13.18,
+              "max_ms": 13.18
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 8,
+            "auto_initial_concurrency": 56,
+            "auto_initial_connections": 8,
+            "auto_initial_request_concurrency": 64,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 12189696,
+            "config_concurrency": 56,
+            "config_connections": 8,
+            "config_request_concurrency": 64,
+            "connections_opened": 8,
+            "connections_pool_size": 8,
+            "connections_used": 8,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 56,
+            "link_bdp_bytes": 4779,
+            "link_handshake_us": 390631,
+            "link_observed_stream_bytes_per_second": 100343,
+            "link_rtt_us": 12966,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 12189696,
+            "workload_bytes": 12189696,
+            "workload_files": 56,
+            "workload_largest_bytes": 2097152,
+            "workload_p50_bytes": 16384,
+            "workload_p90_bytes": 262144,
+            "workload_probes": 0,
+            "workload_small_files": 40
+          }
+        }
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "mixed",
+        "link_profile": "baseline",
+        "repeat": 2,
+        "exit_code": 0,
+        "duration_ms": 9584,
+        "files": 56,
+        "bytes": 12189696,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 9585.68,
+            "user_cpu_ms": 249.3,
+            "sys_cpu_ms": 302.72,
+            "cpu_percent": 5.76,
+            "max_rss_bytes": 15331328,
+            "go_total_alloc_bytes": 5890616,
+            "go_mallocs": 22980,
+            "go_heap_sys_bytes": 14385152,
+            "go_gc_count": 3,
+            "go_gc_pause_total_ms": 1.312726,
+            "go_peak_goroutines": 1304,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 139264,
+            "net_read_bytes": 72256,
+            "net_write_bytes": 12288540
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 9036.83,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 436,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 52.43,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 40.44,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 15.89,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 1.8,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 231158.11,
+              "avg_ms": 4127.82,
+              "min_ms": 171.46,
+              "p50_ms": 4424.93,
+              "p90_ms": 6207.51,
+              "p99_ms": 9034.94,
+              "max_ms": 9034.94
+            },
+            {
+              "name": "sftp_write",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 101328.03,
+              "avg_ms": 1809.43,
+              "min_ms": 130.92,
+              "p50_ms": 1151.23,
+              "p90_ms": 3671.95,
+              "p99_ms": 7873.09,
+              "max_ms": 7873.09
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 28555.25,
+              "avg_ms": 509.92,
+              "min_ms": 12.9,
+              "p50_ms": 458.19,
+              "p90_ms": 1062.73,
+              "p99_ms": 1448.16,
+              "max_ms": 1448.16
+            },
+            {
+              "name": "sftp_rename",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 22915.14,
+              "avg_ms": 409.2,
+              "min_ms": 12.86,
+              "p50_ms": 318.24,
+              "p90_ms": 1029.9,
+              "p99_ms": 1081.97,
+              "max_ms": 1081.97
+            },
+            {
+              "name": "sftp_open",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 808.53,
+              "avg_ms": 14.44,
+              "min_ms": 13.02,
+              "p50_ms": 14.33,
+              "p90_ms": 15.55,
+              "p99_ms": 18.07,
+              "max_ms": 18.07
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 9,
+              "errors": 0,
+              "total_ms": 467.08,
+              "avg_ms": 51.9,
+              "min_ms": 51.36,
+              "p50_ms": 52.07,
+              "p90_ms": 52.22,
+              "p99_ms": 52.22,
+              "max_ms": 52.22
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 393.14,
+              "avg_ms": 393.14,
+              "min_ms": 393.14,
+              "p50_ms": 393.14,
+              "p90_ms": 393.14,
+              "p99_ms": 393.14,
+              "max_ms": 393.14
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 8,
+              "errors": 0,
+              "total_ms": 318.46,
+              "avg_ms": 39.81,
+              "min_ms": 39.42,
+              "p50_ms": 39.77,
+              "p90_ms": 40.18,
+              "p99_ms": 40.18,
+              "max_ms": 40.18
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 42.79,
+              "avg_ms": 14.26,
+              "min_ms": 12.9,
+              "p50_ms": 12.94,
+              "p90_ms": 16.95,
+              "p99_ms": 16.95,
+              "max_ms": 16.95
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 8,
+            "auto_initial_concurrency": 56,
+            "auto_initial_connections": 8,
+            "auto_initial_request_concurrency": 64,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 12189696,
+            "config_concurrency": 56,
+            "config_connections": 8,
+            "config_request_concurrency": 64,
+            "connections_opened": 8,
+            "connections_pool_size": 8,
+            "connections_used": 8,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 56,
+            "link_bdp_bytes": 4772,
+            "link_handshake_us": 393138,
+            "link_observed_stream_bytes_per_second": 168613,
+            "link_rtt_us": 12946,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 12189696,
+            "workload_bytes": 12189696,
+            "workload_files": 56,
+            "workload_largest_bytes": 2097152,
+            "workload_p50_bytes": 16384,
+            "workload_p90_bytes": 262144,
+            "workload_probes": 0,
+            "workload_small_files": 40
+          }
+        }
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "mixed",
+        "link_profile": "baseline",
+        "repeat": 3,
+        "exit_code": 0,
+        "duration_ms": 11725,
+        "files": 56,
+        "bytes": 12189696,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 11727.94,
+            "user_cpu_ms": 234.63,
+            "sys_cpu_ms": 361.67,
+            "cpu_percent": 5.08,
+            "max_rss_bytes": 14675968,
+            "go_total_alloc_bytes": 5798568,
+            "go_mallocs": 22827,
+            "go_heap_sys_bytes": 5668864,
+            "go_gc_count": 3,
+            "go_gc_pause_total_ms": 0.848917,
+            "go_peak_goroutines": 1042,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 139264,
+            "net_read_bytes": 72520,
+            "net_write_bytes": 12288540
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 10930.78,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 633.62,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 89.99,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 54.74,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 14.33,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 1.59,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 221526.7,
+              "avg_ms": 3955.83,
+              "min_ms": 347.83,
+              "p50_ms": 3989.25,
+              "p90_ms": 7400.96,
+              "p99_ms": 10929.8,
+              "max_ms": 10929.8
+            },
+            {
+              "name": "sftp_write",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 93924.18,
+              "avg_ms": 1677.22,
+              "min_ms": 299.76,
+              "p50_ms": 1096.16,
+              "p90_ms": 2797.69,
+              "p99_ms": 8141.3,
+              "max_ms": 8141.3
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 27723.35,
+              "avg_ms": 495.06,
+              "min_ms": 12.77,
+              "p50_ms": 431.42,
+              "p90_ms": 1164.1,
+              "p99_ms": 1304.33,
+              "max_ms": 1304.33
+            },
+            {
+              "name": "sftp_rename",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 22457.01,
+              "avg_ms": 401.02,
+              "min_ms": 12.9,
+              "p50_ms": 384.47,
+              "p90_ms": 904.63,
+              "p99_ms": 1414.62,
+              "max_ms": 1414.62
+            },
+            {
+              "name": "sftp_open",
+              "count": 56,
+              "errors": 0,
+              "total_ms": 818.09,
+              "avg_ms": 14.61,
+              "min_ms": 13.05,
+              "p50_ms": 14.09,
+              "p90_ms": 15.31,
+              "p99_ms": 25.28,
+              "max_ms": 25.28
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 9,
+              "errors": 0,
+              "total_ms": 742.87,
+              "avg_ms": 82.54,
+              "min_ms": 76.92,
+              "p50_ms": 77.31,
+              "p90_ms": 89.38,
+              "p99_ms": 89.38,
+              "max_ms": 89.38
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 594.7,
+              "avg_ms": 594.7,
+              "min_ms": 594.7,
+              "p50_ms": 594.7,
+              "p90_ms": 594.7,
+              "p99_ms": 594.7,
+              "max_ms": 594.7
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 8,
+              "errors": 0,
+              "total_ms": 428.74,
+              "avg_ms": 53.59,
+              "min_ms": 52.61,
+              "p50_ms": 53.66,
+              "p90_ms": 54.45,
+              "p99_ms": 54.45,
+              "max_ms": 54.45
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 38.88,
+              "avg_ms": 12.96,
+              "min_ms": 12.83,
+              "p50_ms": 12.85,
+              "p90_ms": 13.2,
+              "p99_ms": 13.2,
+              "max_ms": 13.2
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 8,
+            "auto_initial_concurrency": 56,
+            "auto_initial_connections": 8,
+            "auto_initial_request_concurrency": 64,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 12189696,
+            "config_concurrency": 56,
+            "config_connections": 8,
+            "config_request_concurrency": 64,
+            "connections_opened": 8,
+            "connections_pool_size": 8,
+            "connections_used": 8,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 56,
+            "link_bdp_bytes": 4736,
+            "link_handshake_us": 594697,
+            "link_observed_stream_bytes_per_second": 139398,
+            "link_rtt_us": 12849,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 12189696,
+            "workload_bytes": 12189696,
+            "workload_files": 56,
+            "workload_largest_bytes": 2097152,
+            "workload_p50_bytes": 16384,
+            "workload_p90_bytes": 262144,
+            "workload_probes": 0,
+            "workload_small_files": 40
+          }
+        }
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "large",
+        "link_profile": "baseline",
+        "repeat": 1,
+        "exit_code": 0,
+        "duration_ms": 51069,
+        "files": 2,
+        "bytes": 33554432,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 51071.67,
+            "user_cpu_ms": 547.54,
+            "sys_cpu_ms": 591.98,
+            "cpu_percent": 2.23,
+            "max_rss_bytes": 9695232,
+            "go_total_alloc_bytes": 1530512,
+            "go_mallocs": 12433,
+            "go_heap_sys_bytes": 7536640,
+            "go_gc_count": 0,
+            "go_gc_pause_total_ms": 0,
+            "go_peak_goroutines": 159,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 45056,
+            "net_read_bytes": 80718,
+            "net_write_bytes": 33668868
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 50543.41,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 420.35,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 52.1,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 39.85,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 13.35,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 0.39,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 92851.24,
+              "avg_ms": 46425.62,
+              "min_ms": 42308.07,
+              "p50_ms": 50543.16,
+              "p90_ms": 50543.16,
+              "p99_ms": 50543.16,
+              "max_ms": 50543.16
+            },
+            {
+              "name": "sftp_write",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 92408.68,
+              "avg_ms": 46204.34,
+              "min_ms": 42267.68,
+              "p50_ms": 50141,
+              "p90_ms": 50141,
+              "p99_ms": 50141,
+              "max_ms": 50141
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 381.14,
+              "avg_ms": 381.14,
+              "min_ms": 381.14,
+              "p50_ms": 381.14,
+              "p90_ms": 381.14,
+              "p99_ms": 381.14,
+              "max_ms": 381.14
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 156.03,
+              "avg_ms": 52.01,
+              "min_ms": 51.96,
+              "p50_ms": 52.01,
+              "p90_ms": 52.06,
+              "p99_ms": 52.06,
+              "max_ms": 52.06
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 79.49,
+              "avg_ms": 39.74,
+              "min_ms": 39.7,
+              "p50_ms": 39.79,
+              "p90_ms": 39.79,
+              "p99_ms": 39.79,
+              "max_ms": 39.79
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 39.19,
+              "avg_ms": 13.06,
+              "min_ms": 12.89,
+              "p50_ms": 13,
+              "p90_ms": 13.3,
+              "p99_ms": 13.3,
+              "max_ms": 13.3
+            },
+            {
+              "name": "sftp_rename",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 30.91,
+              "avg_ms": 15.46,
+              "min_ms": 13.58,
+              "p50_ms": 17.34,
+              "p90_ms": 17.34,
+              "p99_ms": 17.34,
+              "max_ms": 17.34
+            },
+            {
+              "name": "sftp_open",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 26.52,
+              "avg_ms": 13.26,
+              "min_ms": 13.18,
+              "p50_ms": 13.34,
+              "p90_ms": 13.34,
+              "p99_ms": 13.34,
+              "max_ms": 13.34
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 26.52,
+              "avg_ms": 13.26,
+              "min_ms": 13.12,
+              "p50_ms": 13.4,
+              "p90_ms": 13.4,
+              "p99_ms": 13.4,
+              "max_ms": 13.4
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 2,
+            "auto_initial_concurrency": 2,
+            "auto_initial_connections": 2,
+            "auto_initial_request_concurrency": 64,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 33554432,
+            "config_concurrency": 2,
+            "config_connections": 2,
+            "config_request_concurrency": 64,
+            "connections_opened": 2,
+            "connections_pool_size": 8,
+            "connections_used": 2,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 2,
+            "link_bdp_bytes": 4793,
+            "link_handshake_us": 381136,
+            "link_observed_stream_bytes_per_second": 331937,
+            "link_rtt_us": 13002,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 33554432,
+            "workload_bytes": 33554432,
+            "workload_files": 2,
+            "workload_largest_bytes": 16777216,
+            "workload_p50_bytes": 16777216,
+            "workload_p90_bytes": 16777216,
+            "workload_probes": 0,
+            "workload_small_files": 0
+          }
+        }
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "large",
+        "link_profile": "baseline",
+        "repeat": 2,
+        "exit_code": 0,
+        "duration_ms": 51195,
+        "files": 2,
+        "bytes": 33554432,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 51197.49,
+            "user_cpu_ms": 537.99,
+            "sys_cpu_ms": 631.99,
+            "cpu_percent": 2.29,
+            "max_rss_bytes": 9826304,
+            "go_total_alloc_bytes": 1535264,
+            "go_mallocs": 12434,
+            "go_heap_sys_bytes": 7503872,
+            "go_gc_count": 0,
+            "go_gc_pause_total_ms": 0,
+            "go_peak_goroutines": 158,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 45056,
+            "net_read_bytes": 80754,
+            "net_write_bytes": 33668868
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 50650.02,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 438.08,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 54.18,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 39.01,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 13.79,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 0.43,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 94650.83,
+              "avg_ms": 47325.42,
+              "min_ms": 44000.93,
+              "p50_ms": 50649.9,
+              "p90_ms": 50649.9,
+              "p99_ms": 50649.9,
+              "max_ms": 50649.9
+            },
+            {
+              "name": "sftp_write",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 94125.69,
+              "avg_ms": 47062.85,
+              "min_ms": 43564,
+              "p50_ms": 50561.69,
+              "p90_ms": 50561.69,
+              "p99_ms": 50561.69,
+              "max_ms": 50561.69
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 398.9,
+              "avg_ms": 398.9,
+              "min_ms": 398.9,
+              "p50_ms": 398.9,
+              "p90_ms": 398.9,
+              "p99_ms": 398.9,
+              "max_ms": 398.9
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 159.71,
+              "avg_ms": 53.24,
+              "min_ms": 51.62,
+              "p50_ms": 54.04,
+              "p90_ms": 54.05,
+              "p99_ms": 54.05,
+              "max_ms": 54.05
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 77.71,
+              "avg_ms": 38.85,
+              "min_ms": 38.8,
+              "p50_ms": 38.91,
+              "p90_ms": 38.91,
+              "p99_ms": 38.91,
+              "max_ms": 38.91
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 74.79,
+              "avg_ms": 37.4,
+              "min_ms": 13.19,
+              "p50_ms": 61.6,
+              "p90_ms": 61.6,
+              "p99_ms": 61.6,
+              "max_ms": 61.6
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 39.16,
+              "avg_ms": 13.05,
+              "min_ms": 12.96,
+              "p50_ms": 13.09,
+              "p90_ms": 13.12,
+              "p99_ms": 13.12,
+              "max_ms": 13.12
+            },
+            {
+              "name": "sftp_rename",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 26.77,
+              "avg_ms": 13.39,
+              "min_ms": 13.33,
+              "p50_ms": 13.44,
+              "p90_ms": 13.44,
+              "p99_ms": 13.44,
+              "max_ms": 13.44
+            },
+            {
+              "name": "sftp_open",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 26.37,
+              "avg_ms": 13.19,
+              "min_ms": 13.1,
+              "p50_ms": 13.26,
+              "p90_ms": 13.26,
+              "p99_ms": 13.26,
+              "max_ms": 13.26
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 2,
+            "auto_initial_concurrency": 2,
+            "auto_initial_connections": 2,
+            "auto_initial_request_concurrency": 64,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 33554432,
+            "config_concurrency": 2,
+            "config_connections": 2,
+            "config_request_concurrency": 64,
+            "connections_opened": 2,
+            "connections_pool_size": 8,
+            "connections_used": 2,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 2,
+            "link_bdp_bytes": 4824,
+            "link_handshake_us": 398896,
+            "link_observed_stream_bytes_per_second": 331238,
+            "link_rtt_us": 13088,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 33554432,
+            "workload_bytes": 33554432,
+            "workload_files": 2,
+            "workload_largest_bytes": 16777216,
+            "workload_p50_bytes": 16777216,
+            "workload_p90_bytes": 16777216,
+            "workload_probes": 0,
+            "workload_small_files": 0
+          }
+        }
+      },
+      {
+        "label": "candidate",
+        "ref": "v3.9.1 (7f9ab08)",
+        "scenario": "large",
+        "link_profile": "baseline",
+        "repeat": 3,
+        "exit_code": 0,
+        "duration_ms": 51344,
+        "files": 2,
+        "bytes": 33554432,
+        "retries": 0,
+        "errors": 0,
+        "refused": 0,
+        "metrics": {
+          "schema_version": 1,
+          "note": "phases are wall clock; operation totals are cumulative across parallel workers and are normally larger than the phase they belong to",
+          "process": {
+            "wall_ms": 51345.91,
+            "user_cpu_ms": 557.39,
+            "sys_cpu_ms": 665.45,
+            "cpu_percent": 2.38,
+            "max_rss_bytes": 9695232,
+            "go_total_alloc_bytes": 1490752,
+            "go_mallocs": 12404,
+            "go_heap_sys_bytes": 11763712,
+            "go_gc_count": 0,
+            "go_gc_pause_total_ms": 0,
+            "go_peak_goroutines": 159,
+            "go_max_procs": 4,
+            "disk_read_bytes": 0,
+            "disk_write_bytes": 45056,
+            "net_read_bytes": 80754,
+            "net_write_bytes": 33668868
+          },
+          "phases": [
+            {
+              "name": "upload",
+              "wall_ms": 50822.46,
+              "count": 1
+            },
+            {
+              "name": "connect",
+              "wall_ms": 416.37,
+              "count": 1
+            },
+            {
+              "name": "sweep_stale_temps",
+              "wall_ms": 52.96,
+              "count": 1
+            },
+            {
+              "name": "create_dirs",
+              "wall_ms": 39.24,
+              "count": 1
+            },
+            {
+              "name": "cleanup",
+              "wall_ms": 13.14,
+              "count": 1
+            },
+            {
+              "name": "local_scan",
+              "wall_ms": 0.32,
+              "count": 1
+            }
+          ],
+          "operations": [
+            {
+              "name": "file_upload",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 101059.19,
+              "avg_ms": 50529.6,
+              "min_ms": 50236.98,
+              "p50_ms": 50822.21,
+              "p90_ms": 50822.21,
+              "p99_ms": 50822.21,
+              "max_ms": 50822.21
+            },
+            {
+              "name": "sftp_write",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 100378.26,
+              "avg_ms": 50189.13,
+              "min_ms": 50180.98,
+              "p50_ms": 50197.28,
+              "p90_ms": 50197.28,
+              "p99_ms": 50197.28,
+              "max_ms": 50197.28
+            },
+            {
+              "name": "ssh_connect",
+              "count": 1,
+              "errors": 0,
+              "total_ms": 373.07,
+              "avg_ms": 373.07,
+              "min_ms": 373.07,
+              "p50_ms": 373.07,
+              "p90_ms": 373.07,
+              "p99_ms": 373.07,
+              "max_ms": 373.07
+            },
+            {
+              "name": "sftp_readdir",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 158.11,
+              "avg_ms": 52.7,
+              "min_ms": 52.59,
+              "p50_ms": 52.69,
+              "p90_ms": 52.83,
+              "p99_ms": 52.83,
+              "max_ms": 52.83
+            },
+            {
+              "name": "sftp_mkdirall",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 78.13,
+              "avg_ms": 39.07,
+              "min_ms": 39.05,
+              "p50_ms": 39.09,
+              "p90_ms": 39.09,
+              "p99_ms": 39.09,
+              "max_ms": 39.09
+            },
+            {
+              "name": "sftp_realpath",
+              "count": 3,
+              "errors": 0,
+              "total_ms": 43.23,
+              "avg_ms": 14.41,
+              "min_ms": 12.89,
+              "p50_ms": 13.02,
+              "p90_ms": 17.32,
+              "p99_ms": 17.32,
+              "max_ms": 17.32
+            },
+            {
+              "name": "sftp_open",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 26.84,
+              "avg_ms": 13.42,
+              "min_ms": 13.35,
+              "p50_ms": 13.49,
+              "p90_ms": 13.49,
+              "p99_ms": 13.49,
+              "max_ms": 13.49
+            },
+            {
+              "name": "sftp_rename",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 26.24,
+              "avg_ms": 13.12,
+              "min_ms": 13.1,
+              "p50_ms": 13.14,
+              "p90_ms": 13.14,
+              "p99_ms": 13.14,
+              "max_ms": 13.14
+            },
+            {
+              "name": "sftp_chmod",
+              "count": 2,
+              "errors": 0,
+              "total_ms": 26.03,
+              "avg_ms": 13.02,
+              "min_ms": 13,
+              "p50_ms": 13.03,
+              "p90_ms": 13.03,
+              "p99_ms": 13.03,
+              "max_ms": 13.03
+            }
+          ],
+          "counters": {
+            "auto_changes": 0,
+            "auto_final_connections": 2,
+            "auto_initial_concurrency": 2,
+            "auto_initial_connections": 2,
+            "auto_initial_request_concurrency": 64,
+            "auto_spread_decreases": 0,
+            "auto_spread_increases": 0,
+            "bytes_uploaded": 33554432,
+            "config_concurrency": 2,
+            "config_connections": 2,
+            "config_request_concurrency": 64,
+            "connections_opened": 2,
+            "connections_pool_size": 8,
+            "connections_used": 2,
+            "dirs_deleted": 0,
+            "files_deleted": 0,
+            "files_skipped": 0,
+            "files_uploaded": 2,
+            "link_bdp_bytes": 4815,
+            "link_handshake_us": 373073,
+            "link_observed_stream_bytes_per_second": 330115,
+            "link_rtt_us": 13063,
+            "link_stream_bytes_per_second": 0,
+            "local_read_bytes": 33554432,
+            "workload_bytes": 33554432,
+            "workload_files": 2,
+            "workload_largest_bytes": 16777216,
+            "workload_p50_bytes": 16777216,
+            "workload_p90_bytes": 16777216,
+            "workload_probes": 0,
+            "workload_small_files": 0
+          }
+        }
+      }
+    ]
+  }
+}

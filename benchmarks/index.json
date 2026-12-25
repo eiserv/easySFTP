@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-04T12:17:43Z",
+  "generated_at": "2026-12-25T15:23:04Z",
   "generated_by": "cmd/easysftp-bench store",
   "documentation": "benchmarks/README.md",
   "layout": {
@@ -11,8 +11,43 @@
     "latest": "latest.{json,md}"
   },
   "keep_releases": 5,
-  "latest_release": "v3.9.0",
+  "latest_release": "v3.9.1",
   "entries": [
+    {
+      "kind": "release",
+      "version": "v3.9.1",
+      "label": null,
+      "official": true,
+      "recorded_at": "2026-12-25T15:23:04Z",
+      "commit": "7f9ab084621c8ad7f0eb83881b8f7653f1e203c4",
+      "run_url": "https://github.com/eiserv/easySFTP/actions/runs/51806442020",
+      "candidate_ref": "v3.9.1 (7f9ab08)",
+      "benchmark_kind": "standard",
+      "benchmark_schema_version": 2,
+      "runner": "self-hosted, Linux 7.0.0-48-generic, 4 cpu",
+      "environment": {
+        "runner": "self-hosted",
+        "os": "Linux",
+        "kernel": "7.0.0-48-generic",
+        "arch": "x86_64",
+        "cpu_model": "Intel(R) Xeon(R) CPU           E5645  @ 2.40GHz",
+        "cpus": 4,
+        "go_version": "go1.26.7"
+      },
+      "link_profiles": [
+        "baseline"
+      ],
+      "rtt_p50_ms": 12.88,
+      "archived": false,
+      "json": "releases/release-v3.9.1.json",
+      "markdown": "releases/release-v3.9.1.md",
+      "median_ms": {
+        "large": 51195,
+        "mixed": 11725,
+        "small": 5588
+      },
+      "best_ms": {}
+    },
     {
       "kind": "matrix",
       "version": null,
@@ -304,9 +339,9 @@
         "baseline"
       ],
       "rtt_p50_ms": 13.22,
-      "archived": false,
-      "json": "matrix/matrix-20261008T071043Z-v3.8.4.json",
-      "markdown": "matrix/matrix-20261008T071043Z-v3.8.4.md",
+      "archived": true,
+      "json": "archive/matrix/matrix-20261008T071043Z-v3.8.4.json",
+      "markdown": "archive/matrix/matrix-20261008T071043Z-v3.8.4.md",
       "repeats": 3,
       "median_ms": {},
       "best_ms": {
@@ -346,9 +381,9 @@
         "baseline"
       ],
       "rtt_p50_ms": 12.93,
-      "archived": false,
-      "json": "releases/release-v3.8.4.json",
-      "markdown": "releases/release-v3.8.4.md",
+      "archived": true,
+      "json": "archive/releases/release-v3.8.4.json",
+      "markdown": "archive/releases/release-v3.8.4.md",
       "median_ms": {
         "large": 50261,
         "mixed": 11854,

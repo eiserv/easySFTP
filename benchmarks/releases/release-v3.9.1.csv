@@ -1,0 +1,4 @@
+"scenario","build","ref","link_profile","rtt_p50_ms","control_single_mib_per_s","repeats","files","bytes","median_ms","min_ms","max_ms","mad_ms","mib_per_s","files_per_s","user_cpu_ms","sys_cpu_ms","cpu_percent","max_rss_bytes","go_gc_count","go_peak_goroutines","net_write_bytes","connections_opened","connections_refused","retries","errors","failed_runs"
+"large","candidate","v3.9.1 (7f9ab08)","baseline",12.88,0.25,3,2,33554432,51195,51069,51344,126,0.63,0.04,547.54,631.99,2.29,9695232,0,159,33668868,2,0,0,0,0
+"mixed","candidate","v3.9.1 (7f9ab08)","baseline",12.88,0.25,3,56,12189696,11725,9584,15750,2141,0.99,4.78,249.3,337.62,5.08,15331328,3,1321,12288540,8,0,0,0,0
+"small","candidate","v3.9.1 (7f9ab08)","baseline",12.88,0.25,3,300,1228800,5588,5556,5681,32,0.21,53.69,249.23,317.51,10.17,14376960,5,285,1449164,4,0,0,0,0
