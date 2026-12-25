@@ -60,9 +60,10 @@ pkg/sftptest/            in-process SSH/SFTP server with fault injection, for
                          tests; the uploader's tests run against it
 schema/                  JSON Schema for the YAML config file
 benchmarks/              stored benchmark results, filed by cmd/easysftp-bench
-scripts/                 CI helper scripts the action and its self-test use
-                         (prepare-action.sh, test-action.sh, action-lib.sh,
-                         mask-credentials.sh)
+scripts/                 CI helper scripts the action, its self-test and the
+                         release pipeline use (prepare-action.sh,
+                         test-action.sh, action-lib.sh, mask-credentials.sh,
+                         move-rolling-tags.sh)
 site/                    the project website (static HTML)
 docs/                    user documentation
 ```

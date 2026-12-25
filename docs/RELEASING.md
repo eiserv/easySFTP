@@ -45,7 +45,9 @@ version tags or releases by hand.
 
 7. Only after upload succeeds are rolling `vX` and `vX.Y` tags force-moved to
    the exact release commit. A failed build, test, or upload leaves rolling
-   tags unchanged. The exact `vX.Y.Z` tag is never moved.
+   tags unchanged, and so does publishing a release older than the one a
+   rolling tag already names: they only move forward
+   (`scripts/move-rolling-tags.sh`). The exact `vX.Y.Z` tag is never moved.
 
 8. After a **major** release, update the pinned tag in every doc snippet: the
    `uses: eiserv/easySFTP@vX` examples in `README.md`, `docs/examples.md`,
@@ -112,6 +114,21 @@ The repair rebuilds and tests the binaries from the exact tagged commit,
 replaces the known assets with `gh release upload --clobber`, regenerates
 checksums, and moves rolling tags only after success. Do not use PR artifacts
 or locally built files to repair a release.
+
+Repairing an older release replaces its assets and leaves `vX` alone; `vX.Y`
+moves only when the repaired tag is at least as new as the release it names.
+
+**Exception: v3.9.0 and every release before it.** A repair runs the workflow
+of the tag it was started from, and up to v3.9.0 that workflow moves both
+rolling tags unconditionally, so repairing one of those releases takes `v3` and
+its `v3.x` back to it (issue #379). If such a repair is unavoidable, point both
+at their newest release again right afterwards:
+
+```bash
+git fetch --force --tags origin
+git push --force origin "$(git rev-parse '<newest v3.x.y>^{commit}'):refs/tags/v3"
+git push --force origin "$(git rev-parse '<newest v3.8.y>^{commit}'):refs/tags/v3.8"
+```
 
 ## Tag policy
 
