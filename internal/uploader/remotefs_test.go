@@ -291,14 +291,14 @@ func TestManifestRoundTripsThroughAFake(t *testing.T) {
 	if err := writeManifest(m, "/www", manifestName, in); err != nil {
 		t.Fatal(err)
 	}
-	out, err := readManifest(m, "/www", manifestName, testLogger{t})
+	out, err := readManifest(m, "/www", manifestName, nil, testLogger{t})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if out.Files["index.html"] != in.Files["index.html"] {
 		t.Fatalf("read back %+v, want %+v", out.Files, in.Files)
 	}
-	if _, err := readManifest(m, "/elsewhere", manifestName, testLogger{t}); err != nil {
+	if _, err := readManifest(m, "/elsewhere", manifestName, nil, testLogger{t}); err != nil {
 		t.Fatalf("a missing manifest is a first sync, not an error: %v", err)
 	}
 }
