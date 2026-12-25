@@ -390,6 +390,60 @@ for warning in "$no_gh_warning" "$no_token_warning"; do
   esac
 done
 
+# Rolling tags move forward only (issue #379). A real repository, because what
+# is being tested is which commit "v3" names on the remote afterwards.
+rolling="$tmp/rolling"
+mkdir -p "$rolling"
+git init --quiet --bare "$rolling/origin.git"
+git init --quiet "$rolling/work"
+(
+  cd "$rolling/work"
+  git config user.name test
+  git config user.email test@example.invalid
+  git config commit.gpgsign false
+  git config core.autocrlf false
+  git remote add origin "$rolling/origin.git"
+  for version in v3.8.0 v3.8.1 v3.9.0 v3.10.0; do
+    printf '# x-release-please-start-version\n%s\n# x-release-please-end\n' "$version" > .easysftp-version
+    git add .easysftp-version
+    git commit --quiet -m "$version"
+    git tag "$version"
+  done
+  git push --quiet origin v3.8.0 v3.8.1 v3.9.0 v3.10.0
+)
+
+# publish_release runs the script the way the workflow does for tag $1, and
+# rolling_release prints the exact release a rolling tag names on the remote.
+publish_release() {
+  (
+    cd "$rolling/work"
+    bash "$repo_root/scripts/move-rolling-tags.sh" "$1" "$(git rev-parse "$1^{commit}")" 2>&1
+  )
+}
+rolling_release() {
+  (cd "$rolling/origin.git" && git show "$1:.easysftp-version" 2>/dev/null | sed -n 2p) || true
+}
+
+publish_release v3.8.0 > /dev/null
+expect_equal 'a first release creates the major tag' 'v3.8.0' "$(rolling_release v3)"
+expect_equal 'a first release creates the minor tag' 'v3.8.0' "$(rolling_release v3.8)"
+publish_release v3.9.0 > /dev/null
+expect_equal 'a newer release moves the major tag' 'v3.9.0' "$(rolling_release v3)"
+expect_equal 'a newer release leaves the older minor tag' 'v3.8.0' "$(rolling_release v3.8)"
+publish_release v3.10.0 > /dev/null
+expect_equal 'versions compare numerically, not as text' 'v3.10.0' "$(rolling_release v3)"
+
+publish_release v3.8.1 > /dev/null
+expect_equal 'an older minor leaves the major tag alone' 'v3.10.0' "$(rolling_release v3)"
+expect_equal 'the newest patch of an older minor moves its own tag' 'v3.8.1' "$(rolling_release v3.8)"
+repair_log=$(publish_release v3.8.0)
+expect_equal 'repairing an older patch leaves the major tag alone' 'v3.10.0' "$(rolling_release v3)"
+expect_equal 'repairing an older patch leaves its minor tag alone' 'v3.8.1' "$(rolling_release v3.8)"
+expect_equal 'the log says why neither tag moved' 2 "$(grep -c '^::notice::.*only moves forward$' <<< "$repair_log")"
+publish_release v3.10.0 > /dev/null
+expect_equal 'repairing the newest release keeps the major tag on it' 'v3.10.0' "$(rolling_release v3)"
+expect_failure 'a tag that is not an exact release' publish_release v3
+
 if (( failures != 0 )); then
   echo "$failures action test(s) failed" >&2
   exit 1

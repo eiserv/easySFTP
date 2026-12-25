@@ -464,7 +464,8 @@ for a workload feature), not merely when it changes what the policy decides.
 
 **The harness is Go. All of it.** Issue #190 is finished: `cmd/easysftp-bench`
 measures, aggregates and stores, and the shell scripts it replaced are gone.
-`scripts/` now holds only the action's own launcher and its test. Nothing in the
+`scripts/` now holds only the action's own launcher, its test and the release
+pipeline's rolling-tag step. Nothing in the
 benchmark path needs `jq` any more.
 
 The commands are `standard` (throughput at the default settings), `matrix`
