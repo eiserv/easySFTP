@@ -5,6 +5,28 @@ New entries are generated automatically by [Release Please](https://github.com/g
 from [Conventional Commits](https://www.conventionalcommits.org/); this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.9.1](https://github.com/eiserv/easySFTP/compare/v3.9.0...v3.9.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **autotune:** refit upload chains to 6 for the v3.9.0 sweep ([#373](https://github.com/eiserv/easySFTP/issues/373)) ([91fc0d8](https://github.com/eiserv/easySFTP/commit/91fc0d8586851154ec8c8bd654089df2192901aa))
+* **gha:** keep file names from running legacy ##[...] workflow commands ([#395](https://github.com/eiserv/easySFTP/issues/395)) ([f10d4c9](https://github.com/eiserv/easySFTP/commit/f10d4c99d6d886a55c19762a2c6c4d0821dea5de))
+* **release:** never move the rolling tags back when an older release is repaired ([#394](https://github.com/eiserv/easySFTP/issues/394)) ([805b01a](https://github.com/eiserv/easySFTP/commit/805b01aab78c1fff85109f1a3cbdec41b266ec1d))
+* **uploader:** bound the retry cleanup and the final connection close ([#398](https://github.com/eiserv/easySFTP/issues/398)) ([9fbf37a](https://github.com/eiserv/easySFTP/commit/9fbf37a82b439e65c09a6ef3b5498e896ac78f6f))
+* **uploader:** charge one outage once, however many pooled connections it drops ([#397](https://github.com/eiserv/easySFTP/issues/397)) ([cbbb4e0](https://github.com/eiserv/easySFTP/commit/cbbb4e0df5926dd8fd346e768420bcf89ddb3e84))
+
+
+### Performance
+
+* **sync:** read the manifest in pipelined chunks ([#396](https://github.com/eiserv/easySFTP/issues/396)) ([dd78945](https://github.com/eiserv/easySFTP/commit/dd78945a9579777cec625c665f069007a29261be))
+
+
+### Documentation
+
+* explain the per-flow limit on historical benchmark results ([#372](https://github.com/eiserv/easySFTP/issues/372)) ([b3efc52](https://github.com/eiserv/easySFTP/commit/b3efc52fc2773a8b13ce6c39ef2503e99ee62ac3))
+* **readme:** restructure the README and move the comparison to docs ([#374](https://github.com/eiserv/easySFTP/issues/374)) ([6fc7fce](https://github.com/eiserv/easySFTP/commit/6fc7fcea515df103b5c9bb80c2b51c162af2b977))
+
 ## [3.9.0](https://github.com/eiserv/easySFTP/compare/v3.8.7...v3.9.0) (2026-12-04)
 
 
