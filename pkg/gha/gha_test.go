@@ -77,6 +77,36 @@ func TestInfofNeutralizesWorkflowCommandSpoofing(t *testing.T) {
 	}
 }
 
+// The runner also accepts "##[name]data", and looks for it anywhere in a line
+// rather than only at the start, so folding line breaks does not cover it. And
+// a message that begins with an interpolated value can begin with "::". See
+// issue #378.
+func TestInfofNeutralizesBothCommandSpellings(t *testing.T) {
+	for _, tc := range []struct{ name, in, want string }{
+		{"legacy command inside a line", "upload dist/##[stop-commands]x => /www", "upload dist/## [stop-commands]x => /www"},
+		{"legacy command at the end of a line", "delete /www/##[add-mask]e", "delete /www/## [add-mask]e"},
+		{"every occurrence", "##[error]a ##[warning]b", "## [error]a ## [warning]b"},
+		{"extra hash in front", "a###[error]b", "a### [error]b"},
+		{"split by a line break", "a##\n[error]b", "a## [error]b"},
+		{"leading double colon", "::error::x", ": :error::x"},
+		{"leading whitespace is trimmed by the runner", " \t::error::x", " \t: :error::x"},
+		{"leading line break becomes whitespace", "\n::error::x", " : :error::x"},
+		{"no-break space counts as whitespace", "\u00a0::error::x", "\u00a0: :error::x"},
+		{"invisible character inside the legacy marker", "a#\u200d#[add-mask]e", "a#\u200d# [add-mask]e"},
+		{"invisible character before the bracket", "a##\ufe0f[add-mask]e", "a##\ufe0f [add-mask]e"},
+		{"control character inside the legacy marker", "a#\x00#[add-mask]e", "a#\x00# [add-mask]e"},
+		{"invisible character inside the double colon", "\u200d:\u00ad:error::x", "\u200d: \u00ad:error::x"},
+		{"ordinary text is untouched", "C# [x] ## heading, a::b, #[c], [::1]:22", "C# [x] ## heading, a::b, #[c], [::1]:22"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// As a value and as the whole format string: both reach the log.
+			if got := captureStdout(t, func() { Infof("%s", tc.in) }); got != tc.want+"\n" {
+				t.Errorf("Infof(%q) printed %q, want %q", tc.in, got, tc.want+"\n")
+			}
+		})
+	}
+}
+
 func TestSetOutputRoundTripsSpecialCharacters(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "output")

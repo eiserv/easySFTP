@@ -7,9 +7,11 @@
 //   - Warningf, Errorf and Group percent-encode their payload ("%", CR and
 //     LF), so a message can neither end its annotation early nor start a new
 //     workflow command.
-//   - Infof prints plain text but folds line breaks into spaces, so a value
-//     interpolated into a log line (a file name may legally contain a newline
-//     on Linux) can never begin a forged "::error::" or "::add-mask::" line.
+//   - Infof prints plain text that the runner cannot read as a workflow
+//     command, whatever is interpolated into it (a file name, say): line
+//     breaks are folded into spaces, and both command spellings the runner
+//     knows, "::error::" at the start of a line and the older "##[error]"
+//     anywhere in one, are broken up with a space.
 //   - SetOutput writes $GITHUB_OUTPUT with the heredoc syntax and a delimiter
 //     drawn from crypto/rand (drawn again if the value happens to contain
 //     it), so any value, "%" and newlines included, round-trips exactly.
@@ -28,6 +30,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 )
 
@@ -37,14 +40,39 @@ func escapeData(s string) string {
 	return r.Replace(s)
 }
 
-// sanitizeLine replaces line breaks with spaces so an interpolated value (for
-// example a local file name, which on Linux may legally contain newlines) can
-// never start a new physical log line and forge a workflow command such as
-// "::error::" or "::add-mask::". Mirrors easysftp_error in
-// scripts/action-lib.sh, which does the same for the same reason.
+var (
+	// lineBreaks folds a value onto one physical log line.
+	lineBreaks = strings.NewReplacer("\r", " ", "\n", " ")
+
+	// leadingCommand and legacyCommand match the two command markers the way
+	// the runner finds them; see sanitizeLine. Between the characters of a
+	// marker they accept anything that is not printable ASCII, because the
+	// runner compares strings by .NET's linguistic rules, which skip some 960
+	// characters without a weight of their own: control characters, zero-width
+	// joiners, variation selectors, many combining marks. "#", U+200D, "#[" is
+	// a marker to it. Accepting too much here costs a space in an odd log
+	// line; a list of exactly those characters would age with ICU.
+	leadingCommand = regexp.MustCompile(`^([^\x21-\x7e]*):([^\x20-\x7e]*):`)
+	legacyCommand  = regexp.MustCompile(`#([^\x20-\x7e]*)#([^\x20-\x7e]*)\[`)
+)
+
+// sanitizeLine makes s safe to print as an ordinary log line: whatever was
+// interpolated into it (for example a local file name), the runner must not
+// find a workflow command such as "::error::" or "::add-mask::" there.
+//
+// The runner accepts two spellings (ActionCommand.cs in actions/runner), and
+// they need different treatment:
+//
+//   - "::name::data" counts only at the start of a line, after optional
+//     whitespace. Folding line breaks into spaces, which file names on Linux
+//     may legally contain, keeps a value from starting a line of its own; a
+//     message that itself begins with "::" gets a space between the colons.
+//   - "##[name]data", the older spelling, is searched for anywhere in the
+//     line, so every "##[" gets a space before the bracket (issue #378).
 func sanitizeLine(s string) string {
-	r := strings.NewReplacer("\r", " ", "\n", " ")
-	return r.Replace(s)
+	s = lineBreaks.Replace(s)
+	s = legacyCommand.ReplaceAllString(s, "#${1}#${2} [")
+	return leadingCommand.ReplaceAllString(s, "${1}: ${2}:")
 }
 
 // Infof prints a plain log line. The formatted message is sanitized to a
