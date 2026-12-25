@@ -96,7 +96,7 @@ func executeSync(ctx context.Context, cfg *config.Config, sess *session, p plan,
 	endRead := metrics.Phase("manifest_read")
 	err := sess.do(ctx, watch, func(client remoteFS) error {
 		var err error
-		old, err = readManifest(client, base, cfg.SyncManifestName(), log)
+		old, err = readManifest(client, base, cfg.SyncManifestName(), watch, log)
 		return err
 	})
 	endRead()
@@ -680,7 +680,7 @@ func writeRecoveryManifest(ctx context.Context, cfg *config.Config, sess *sessio
 // it must never be compared against the nanosecond values recorded now.
 // MTime 0 never matches the fast path in hashPlanFiles, so upgrading from an
 // older manifest costs one full re-hash and then writes v3 from then on.
-func readManifest(client remoteFS, dir, name string, log Logger) (manifest, error) {
+func readManifest(client remoteFS, dir, name string, watch *stallWatchdog, log Logger) (manifest, error) {
 	empty := manifest{Version: manifestVersion, Files: map[string]manifestEntry{}}
 	manifestPath := path.Join(dir, name)
 	f, err := client.OpenFile(manifestPath, os.O_RDONLY)
@@ -693,7 +693,7 @@ func readManifest(client remoteFS, dir, name string, log Logger) (manifest, erro
 			// SSH_FX_FAILURE would otherwise warn on every first sync, which
 			// is the one run where no manifest is the expected state. Asking
 			// costs a round-trip only when the open already failed.
-			absent, aerr := remoteAbsent(client, manifestPath, nil)
+			absent, aerr := remoteAbsent(client, manifestPath, watch)
 			if aerr != nil {
 				return empty, aerr
 			}
@@ -705,7 +705,7 @@ func readManifest(client remoteFS, dir, name string, log Logger) (manifest, erro
 	}
 	defer f.Close()
 
-	data, err := io.ReadAll(io.LimitReader(f, maxManifestBytes+1))
+	data, err := readRemoteFile(f, maxManifestBytes+1, watch)
 	if err != nil {
 		if isConnError(err) {
 			return empty, err
@@ -747,6 +747,49 @@ func readManifest(client remoteFS, dir, name string, log Logger) (manifest, erro
 
 	log.Warningf("sync manifest in %s is unreadable; treating as first sync", dir)
 	return empty, nil
+}
+
+// remoteReadChunk is how much readRemoteFile asks for at a time. pkg/sftp
+// splits one Read into 32 KiB requests and keeps up to request_concurrency of
+// them in flight; 512 KiB is sixteen, the smallest pipeline the auto policy
+// ever chooses, so a chunk is one round-trip plus its transfer time.
+const remoteReadChunk = 16 * remoteReadPacket
+
+// remoteReadPacket is the most pkg/sftp reads in a single request. A Read of
+// at most this size takes its sequential path.
+const remoteReadPacket = 32 * 1024
+
+// readRemoteFile reads f to its end, or up to limit bytes, in chunks large
+// enough for pkg/sftp to pipeline. io.ReadAll cannot be used for that: it
+// starts with a 512 byte buffer and grows it by half each time, and every Read
+// is at least one round-trip that starts only when the previous one is done,
+// so a 100 KiB manifest took fourteen of them (issue #381).
+//
+// The end of the file is confirmed with one more, single-packet read. For a
+// pipelined Read pkg/sftp takes any short answer to be the end, which a server
+// that caps a read below 32 KiB would trigger in the middle of the file, and a
+// truncated manifest reads as a corrupt one: everything is uploaded again and
+// nothing is deleted. From the first end of file on, the reads stay at one
+// packet, the size pkg/sftp itself repeats until it is filled.
+func readRemoteFile(f io.Reader, limit int64, watch *stallWatchdog) ([]byte, error) {
+	var data []byte
+	chunk := make([]byte, remoteReadChunk)
+	for int64(len(data)) < limit {
+		buf := chunk[:min(int64(len(chunk)), limit-int64(len(data)))]
+		n, err := f.Read(buf)
+		data = append(data, buf[:n]...)
+		watch.tick()
+		switch {
+		case err == nil:
+		case !errors.Is(err, io.EOF):
+			return data, err
+		case n == 0:
+			return data, nil
+		default:
+			chunk = chunk[:remoteReadPacket]
+		}
+	}
+	return data, nil
 }
 
 // confineManifest drops every entry whose key would not stay under dir. The
