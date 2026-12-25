@@ -381,9 +381,33 @@ func (s *session) noteDialFailure(slot int, err error) {
 		slot+1, len(s.conns), err)
 }
 
+// closeGrace is how long closeConn waits for the server to end the SFTP
+// session before it closes the transport under it. A server that behaves takes
+// one round-trip. A variable only so tests can shrink it.
+var closeGrace = 2 * time.Second
+
 // closeConn tears one connection's transports down.
+//
+// The SFTP session goes first, so an orderly end does not look like a lost
+// connection in the server's log. But sftp.Client.Close sends the end of the
+// session and then waits for the *server* to close the channel, with no limit
+// of its own: a server that keeps the channel open, or a host that stopped
+// answering at that moment, held a finished deploy back until the job timed
+// out, before its outputs and summary were written (issue #382). So the wait
+// gets closeGrace. Closing the SSH transport after that fails the client's
+// receive loop, which is also what ends the abandoned Close.
 func closeConn(c *conn) {
-	c.remote.Close()
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		c.remote.Close()
+	}()
+	grace := time.NewTimer(closeGrace)
+	defer grace.Stop()
+	select {
+	case <-closed:
+	case <-grace.C:
+	}
 	c.ssh.Close()
 	c.closeJump()
 }
@@ -662,11 +686,21 @@ func (s *session) do(ctx context.Context, watch *stallWatchdog, op func(remoteFS
 	}
 }
 
-// close tears every connection of the session down at the end of the run.
+// close tears every connection of the session down at the end of the run. They
+// are closed side by side, so a pool costs one round-trip (or one closeGrace)
+// rather than one per connection, and with s.mu released: closing waits for
+// the server, and nothing in this package holds s.mu across that (see
+// closeSSH).
 func (s *session) close() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.eachConn(closeConn)
+	var open []conn
+	s.eachConn(func(c *conn) { open = append(open, *c) })
+	s.mu.Unlock()
+	var wg sync.WaitGroup
+	for i := range open {
+		wg.Go(func() { closeConn(&open[i]) })
+	}
+	wg.Wait()
 }
 
 // isConnError reports whether err looks like the connection itself died (as

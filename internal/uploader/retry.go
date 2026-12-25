@@ -48,7 +48,16 @@ func uploadFileWithRetry(ctx context.Context, env *transferEnv, f fileItem, inde
 			// A previous attempt may have left its temp file behind (a dead
 			// connection cannot run the normal cleanup). Clear it so the
 			// fresh attempt starts from a clean slate; harmless when absent.
+			// It is a remote operation like any other, so the stall watchdog
+			// covers it: a server that hangs here would otherwise hang the
+			// run with nothing marked active (issue #382).
+			if watch != nil {
+				watch.begin()
+			}
 			_ = client.Remove(uploadTempPath(f.remotePath, index))
+			if watch != nil {
+				watch.end()
+			}
 		}
 		n, err := uploadFile(ctx, env, f, index, mode, client)
 		if err == nil {
