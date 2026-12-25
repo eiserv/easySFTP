@@ -93,3 +93,64 @@ func TestPreserveTimesFailureWarnsOnceNotPerFile(t *testing.T) {
 		t.Errorf("expected exactly 1 preserve-times warning, got %d: %v", warned, log.warnings)
 	}
 }
+
+// A connection that drops during the time change is not a refusal: the file is
+// sent again and gets its time, and nothing blames the server (issue #392).
+func TestPreserveTimesSurvivesAConnectionLoss(t *testing.T) {
+	rec := &sftptest.ChtimesRecorder{}
+	srv := sftptest.Start(t, sftptest.WithChtimesRecorder(rec),
+		sftptest.WithDropOnRequest("Setstat", "/www/index.html"))
+	local := t.TempDir()
+	writeTree(t, local, map[string]string{"index.html": "hi"})
+	want := time.Date(2020, 5, 4, 3, 2, 1, 0, time.UTC)
+	setLocalMtimes(t, local, want, "index.html")
+
+	cfg := baseConfig(srv)
+	cfg.Retries = 2
+	cfg.PreserveTimes = true
+	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www"}}
+
+	log := &recordingLogger{testLogger: testLogger{t}}
+	stats, err := Run(context.Background(), cfg, log)
+	if err != nil {
+		t.Fatalf("expected the deploy to survive the drop, got %v", err)
+	}
+	if stats.FilesUploaded != 1 {
+		t.Errorf("FilesUploaded = %d, want 1", stats.FilesUploaded)
+	}
+	if calls := rec.Calls(); len(calls) != 1 || calls[0].Mtime != want.Unix() {
+		t.Errorf("expected one time change to %d, got %+v", want.Unix(), calls)
+	}
+	if hasWarning(log, "may reject SETSTAT") {
+		t.Errorf("a lost connection was reported as a refusal: %v", log.warnings)
+	}
+}
+
+// The same for the chmod, which runs on the temporary file before the rename.
+func TestFileModeSurvivesAConnectionLoss(t *testing.T) {
+	rec := &sftptest.SetstatRecorder{}
+	srv := sftptest.Start(t, sftptest.WithSetstatRecorder(rec),
+		sftptest.WithDropOnRequest("Setstat", uploadTempPath("/www/index.html", 0)))
+	local := t.TempDir()
+	writeTree(t, local, map[string]string{"index.html": "hi"})
+
+	mode := os.FileMode(0o600)
+	cfg := baseConfig(srv)
+	cfg.Retries = 2
+	cfg.FileMode = &mode
+	cfg.Uploads = []config.UploadPair{{Local: local, Remote: "/www"}}
+
+	log := &recordingLogger{testLogger: testLogger{t}}
+	if _, err := Run(context.Background(), cfg, log); err != nil {
+		t.Fatalf("expected the deploy to survive the drop, got %v", err)
+	}
+	if got := readRemote(t, srv, "/www/index.html"); got != "hi" {
+		t.Errorf("content = %q, want %q", got, "hi")
+	}
+	if calls := rec.Calls(); len(calls) != 1 || calls[0].Mode&0o777 != 0o600 {
+		t.Errorf("expected exactly one chmod to 0600, got %+v", calls)
+	}
+	if hasWarning(log, "may reject SETSTAT") {
+		t.Errorf("a lost connection was reported as a refusal: %v", log.warnings)
+	}
+}
