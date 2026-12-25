@@ -266,8 +266,9 @@ is not free:
   limits on shared hosting will refuse the extra connections. easySFTP then
   warns, finishes the deploy on the ones it has and stops asking for more, so a
   too-high value costs a warning, not a failed deploy.
-- **The `retries` budget is shared.** Reconnects are counted per run, not per
-  connection.
+- **The `retries` budget is shared.** It counts outages for the whole run, not
+  connections: a drop that takes several connections down at once costs one
+  retry, because they share one path to the server.
 - **The stall watchdog closes all of them.** `stall_timeout` only knows that
   the run stopped moving bytes, not which connection stalled.
 

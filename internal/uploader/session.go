@@ -34,6 +34,11 @@ type conn struct {
 	// into one, now that holding session.mu across the dial no longer does it;
 	// see reconnect and issue #224.
 	redialing chan struct{}
+	// outage is how many units of the reconnect budget the run had spent when
+	// this connection was last dialed (or a redial of it was started). A
+	// connection that dies while session.reconnects is ahead of it was already
+	// open during an outage somebody else has paid for; see reconnect.
+	outage int
 }
 
 // session holds the run's connections and can transparently redial one when it
@@ -73,7 +78,9 @@ type session struct {
 	refused bool
 	// reconnects spent so far, bounded by cfg.Retries and shared by every
 	// connection: the input is a run-wide budget, and a server that drops
-	// connections drops them faster with more of them open.
+	// connections drops them faster with more of them open. It counts outages,
+	// not connections: a drop that takes the whole pool down at once costs one
+	// unit however many connections that was (issue #380).
 	reconnects int
 	// dialing[slot] is non-nil while that slot's first dial is in flight and is
 	// closed when it finishes, so a second worker landing on the same slot
@@ -307,6 +314,7 @@ func (s *session) acquire(index int) (remoteFS, *conn, int) {
 			s.noteDialFailure(slot, err)
 			c = s.conns[0]
 		} else {
+			c.outage = s.reconnects
 			metrics.Count("connections_opened", 1)
 		}
 		// Slots the run actually reached, however they resolved: a pool whose
@@ -444,6 +452,17 @@ func (quietLogger) Warningf(string, ...any) {}
 // by the retries input (one budget for the whole pool); past that budget, or
 // when the redial itself fails, an error is returned and the caller gives up.
 //
+// The budget counts outages, not connections (issue #380). The connections of
+// a pool share one path, so a restarting sshd or a NAT reset takes all of them
+// at the same moment, and charging each one made a pool of three fail a run
+// that a single connection survives on the default budget. The first
+// connection to notice pays. Every other one that was already open at that
+// point (its outage is behind s.reconnects) redials for free, once: starting a
+// redial catches its count up, so a second attempt, or a later drop with no
+// new charge in between, pays again. The total therefore stays bounded by
+// retries times the pool size, a budget of 0 still allows no redial at all,
+// and a run with one connection is charged for every drop, as before.
+//
 // Workers that fail on the same connection in the meantime do not redial it
 // again: the first one publishes c.redialing and the others wait on it, which
 // is the collapse the mutex used to provide.
@@ -484,11 +503,14 @@ func (s *session) reconnect(ctx context.Context, c *conn, gen int, watch *stallW
 			// the budget, exactly as it did when both waited on the mutex.
 			continue
 		}
-		if s.reconnects >= s.cfg.Retries {
-			s.mu.Unlock()
-			return nil, fmt.Errorf("connection lost and the reconnect budget is spent (%d, from the retries input)", s.cfg.Retries)
+		if c.outage >= s.reconnects {
+			if s.reconnects >= s.cfg.Retries {
+				s.mu.Unlock()
+				return nil, fmt.Errorf("connection lost and the reconnect budget is spent (%d, from the retries input)", s.cfg.Retries)
+			}
+			s.reconnects++
 		}
-		s.reconnects++
+		c.outage = s.reconnects
 		attempt := s.reconnects
 		wait := make(chan struct{})
 		c.redialing = wait
@@ -527,6 +549,9 @@ func (s *session) reconnect(ctx context.Context, c *conn, gen int, watch *stallW
 		}
 		c.ssh, c.remote, c.closeJump = fresh.ssh, fresh.remote, fresh.closeJump
 		c.gen++
+		// Charges made while the handshake was in flight are for outages this
+		// connection did not live through.
+		c.outage = s.reconnects
 		client := c.remote
 		close(wait)
 		s.mu.Unlock()
