@@ -350,8 +350,10 @@ for a workload feature), not merely when it changes what the policy decides.
   deletes may call `session.do` concurrently, bounded by
   `session.workers(items)`; they still open no extra connections. A connection
   the server refuses is not an error: that pool slot falls back to the first
-  connection after one warning, and the run stops asking. The reconnect budget
-  stays run-wide and the stall watchdog closes every connection.
+  connection after one warning, and the run stops asking. The
+  reconnect budget stays run-wide and counts outages, not connections (issue
+  #380: `conn.outage` decides whether a redial shares a unit another connection
+  already paid for), and the stall watchdog closes every connection.
 - Parallel `MkdirAll` calls for different leaves can share a missing parent.
   `pkg/sftp` normally resolves that race, but a connection drop between its
   failed `Mkdir` and confirming `Lstat` can surface a misleading already-exists
