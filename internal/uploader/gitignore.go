@@ -410,6 +410,10 @@ func matchSegmentHere(pat, str string) bool {
 func splitClass(pat string) (body, rest string, ok bool) {
 	// pat[0] is the "[" itself.
 	i := 1
+	// A leading "]" is a literal member, also after the negation.
+	if i < len(pat) && (pat[i] == '!' || pat[i] == '^') {
+		i++
+	}
 	if i < len(pat) && pat[i] == ']' {
 		i++
 	}
