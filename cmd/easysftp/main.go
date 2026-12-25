@@ -60,7 +60,7 @@ func run() error {
 		return err
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := cancelOnSignal()
 	defer stop()
 
 	stats, runErr := uploader.Run(ctx, cfg, ghaLogger{})
@@ -83,6 +83,20 @@ func run() error {
 
 	reportStats(cfg, stats, mode, runErr)
 	return runErr
+}
+
+// cancelOnSignal returns a context that the first SIGINT or SIGTERM cancels, so
+// the run can remove its temporary files and record its progress. A second
+// Ctrl-C ends the process at once: without that, a run that waits for a server
+// which does not answer could only be killed (issue #390).
+//
+// SIGTERM stays caught on purpose. GitHub's runner cancels a job with SIGINT,
+// then SIGTERM about 7.5 seconds later, then SIGKILL, and the cleanup should
+// keep all of that time.
+func cancelOnSignal() (context.Context, context.CancelFunc) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	context.AfterFunc(ctx, func() { signal.Reset(os.Interrupt) })
+	return ctx, stop
 }
 
 // hostKeyStatus describes how the run verified the server's identity, for
