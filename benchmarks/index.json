@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-25T15:23:04Z",
+  "generated_at": "2026-12-25T15:29:47Z",
   "generated_by": "cmd/easysftp-bench store",
   "documentation": "benchmarks/README.md",
   "layout": {
@@ -13,6 +13,48 @@
   "keep_releases": 5,
   "latest_release": "v3.9.1",
   "entries": [
+    {
+      "kind": "matrix",
+      "version": null,
+      "label": "v3.9.1",
+      "official": false,
+      "recorded_at": "2026-12-25T15:29:47Z",
+      "commit": "7f9ab084621c8ad7f0eb83881b8f7653f1e203c4",
+      "run_url": "https://github.com/eiserv/easySFTP/actions/runs/51806442020",
+      "candidate_ref": "v3.9.1 (7f9ab08)",
+      "benchmark_kind": "matrix",
+      "benchmark_schema_version": 2,
+      "runner": "self-hosted, Linux 7.0.0-48-generic, 4 cpu",
+      "environment": {
+        "runner": "self-hosted",
+        "os": "Linux",
+        "kernel": "7.0.0-48-generic",
+        "arch": "x86_64",
+        "cpu_model": "Intel(R) Xeon(R) CPU           E5645  @ 2.40GHz",
+        "cpus": 4,
+        "go_version": "go1.26.7"
+      },
+      "link_profiles": [
+        "baseline"
+      ],
+      "rtt_p50_ms": 12.96,
+      "archived": false,
+      "json": "matrix/matrix-20261225T152947Z-v3.9.1.json",
+      "markdown": "matrix/matrix-20261225T152947Z-v3.9.1.md",
+      "repeats": 3,
+      "median_ms": {},
+      "best_ms": {
+        "bulk": 15674,
+        "calib-100x64k": 5675,
+        "deep": 7328,
+        "large": 42828,
+        "mixed": 10336,
+        "redeploy": 853,
+        "single": 68842,
+        "small": 3408,
+        "sync": 938
+      }
+    },
     {
       "kind": "release",
       "version": "v3.9.1",
