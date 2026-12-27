@@ -325,6 +325,12 @@ func uploadFile(ctx context.Context, env *transferEnv, f fileItem, index int, mo
 	doneChmod := metrics.Op("sftp_chmod")
 	cerr := client.Chmod(tmpPath, mode)
 	doneChmod(cerr)
+	if isConnError(cerr) {
+		// Not a refusal: the retry redials and uploads the file again, and the
+		// one warning stays available for a server that does refuse.
+		cleanupTmp(client, tmpPath, log)
+		return n, fmt.Errorf("setting the mode of %q: %w", f.remotePath, cerr)
+	}
 	if cerr != nil && env.modeWarned != nil && !env.modeWarned.Swap(true) {
 		log.Warningf("could not set file-mode %04o on %s (server may reject SETSTAT); not warning again for this deployment: %v", mode, f.remotePath, cerr)
 	}
@@ -339,7 +345,7 @@ func uploadFile(ctx context.Context, env *transferEnv, f fileItem, index int, mo
 
 	// preserve-times (timesWarned non-nil): keep the local modification time
 	// instead of "now". After the rename, so the request targets the final
-	// path; a failure warns once per deployment and never fails the deploy.
+	// path; a refusal warns once per deployment and never fails the deploy.
 	// f.mtime is unix nanoseconds; the SFTP SETSTAT request carries whole
 	// seconds, so the sub-second part is truncated on the wire either way.
 	if env.timesWarned != nil {
@@ -347,6 +353,12 @@ func uploadFile(ctx context.Context, env *transferEnv, f fileItem, index int, mo
 		doneTimes := metrics.Op("sftp_chtimes")
 		cerr := client.Chtimes(f.remotePath, mtime, mtime)
 		doneTimes(cerr)
+		if isConnError(cerr) {
+			// The content is already in place, but the server never saw the
+			// time. Uploading this one file again is simpler than a retry of
+			// its own for the request.
+			return n, fmt.Errorf("preserving the modification time of %q: %w", f.remotePath, cerr)
+		}
 		if cerr != nil && !env.timesWarned.Swap(true) {
 			log.Warningf("could not preserve the modification time on %s (server may reject SETSTAT); not warning again for this deployment: %v", f.remotePath, cerr)
 		}
