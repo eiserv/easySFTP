@@ -168,6 +168,14 @@ var gitignoreCases = []struct {
 	// must skip past a closed class instead of re-scanning its members.
 	{[]string{"[[]"}, "[", false, true},
 	{[]string{"[[]"}, "x", false, false},
+	// A "]" right after "[", "[!" or "[^" is a member as well (issue #387).
+	{[]string{"[]a]x"}, "]x", false, true},
+	{[]string{"[!]a]x"}, "bx", false, true},
+	{[]string{"[!]a]x"}, "ax", false, false},
+	{[]string{"[!]a]x"}, "]x", false, false},
+	{[]string{"[^]]x"}, "bx", false, true},
+	{[]string{"[^]]x"}, "ax", false, true},
+	{[]string{"[^]]x"}, "]x", false, false},
 }
 
 func TestGitignoreMatcherFollowsTheRules(t *testing.T) {
@@ -188,6 +196,7 @@ func TestGitignoreInvalidPatternsFailTheRun(t *testing.T) {
 	for _, bad := range []string{
 		"flags[",        // unterminated class
 		"flags[!",       // negated, still unterminated
+		"flags[!]",      // the "]" is a member, so still unterminated
 		"[ab]x[y",       // unterminated behind a valid class
 		"trailing" + bs, // lone trailing backslash
 	} {
