@@ -14,11 +14,13 @@ package config
 import (
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"path"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Strategy selects how a deployment's remote directory is reconciled with the
@@ -530,6 +532,37 @@ func splitExcludeLines(s string) []string {
 	return out
 }
 
+// validateHost catches connection details pasted into a host field without
+// imposing DNS rules on local aliases. Never echo the value or a parse error
+// because a URL can contain credentials.
+func validateHost(server *string, prefix string) error {
+	host := *server
+	switch {
+	case strings.ContainsAny(host, `/\?#`):
+		return fmt.Errorf("'%shost' must be a bare hostname or IP address without a URL scheme or path. Set '%susername' and '%sport' separately", prefix, prefix, prefix)
+	case strings.Contains(host, "@"):
+		return fmt.Errorf("'%shost' must be a bare hostname or IP address. Put the user in '%susername'", prefix, prefix)
+	case strings.ContainsAny(host, "[]:"):
+		// JoinHostPort adds its own brackets. Preserve the spelling and zone
+		// of an IPv6 literal, but don't let ParseAddr absorb a port into the zone.
+		ip := host
+		if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+			ip = host[1 : len(host)-1]
+		}
+		if addr, err := netip.ParseAddr(ip); err == nil && addr.Is6() && !strings.ContainsAny(addr.Zone(), "[]:") {
+			*server = ip
+			return nil
+		}
+		if strings.ContainsAny(host, "[]") && !strings.Contains(host, "]:") {
+			return fmt.Errorf("'%shost' must be a bare hostname or IP address. Use brackets only around a valid IPv6 address", prefix)
+		}
+		return fmt.Errorf("'%shost' must be a bare hostname or IP address. Put the port in '%sport'", prefix, prefix)
+	case strings.IndexFunc(host, unicode.IsSpace) >= 0:
+		return fmt.Errorf("'%shost' must be a bare hostname or IP address without spaces", prefix)
+	}
+	return nil
+}
+
 func (c *Config) validate() error {
 	// requiredIn phrases a missing required setting for the active mode.
 	requiredIn := func(input, field string) error {
@@ -538,9 +571,17 @@ func (c *Config) validate() error {
 		}
 		return fmt.Errorf("input '%s' is required", input)
 	}
-	switch {
-	case c.Server == "":
+	if c.Server == "" {
 		return requiredIn("host", "connection.host")
+	}
+	prefix := ""
+	if c.ConfigPath != "" {
+		prefix = "connection."
+	}
+	if err := validateHost(&c.Server, prefix); err != nil {
+		return err
+	}
+	switch {
 	case c.Username == "":
 		return requiredIn("username", "connection.username")
 	case c.Password == "" && strings.TrimSpace(c.PrivateKey) == "":
@@ -569,6 +610,9 @@ func (c *Config) validate() error {
 		return fmt.Errorf("safety.max_deletes must not be negative, got %d", c.Safety.MaxDeletes)
 	}
 	if p := c.Proxy; p != nil {
+		if err := validateHost(&p.Server, "connection.proxy."); err != nil {
+			return err
+		}
 		switch {
 		case p.Username == "":
 			return fmt.Errorf("config %q: 'connection.proxy.username' is required", c.ConfigPath)

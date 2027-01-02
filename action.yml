@@ -12,7 +12,8 @@ inputs:
   # --- Connection (inline mode) ---
   host:
     description: >-
-      Hostname or IP address of the SFTP server (e.g. sftp.example.com).
+      Bare hostname or IP address of the SFTP server, without a URL scheme
+      or port (e.g. sftp.example.com).
       Required in inline mode; in config mode it comes from the config file
       (connection.host).
     required: false

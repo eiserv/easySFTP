@@ -216,6 +216,101 @@ func TestLoadInlineValidation(t *testing.T) {
 	}
 }
 
+func setHostConfig(t *testing.T, host, proxy string) {
+	t.Helper()
+	setConfigModeEnv(t, fmt.Sprintf(`version: 3
+connection:
+  host: %q
+  username: deploy
+  port: 2222
+  proxy:
+    host: %q
+    username: jumper
+deployments:
+  site: {source: dist, target: /www}
+`, host, proxy))
+	t.Setenv("EASYSFTP_PROXY_PASSWORD", "test")
+}
+
+// A pasted URL can include credentials. Report the option and the fix
+// before dialing, without printing the value or any part of the user info.
+func TestLoadHostValidation(t *testing.T) {
+	for _, tc := range []struct {
+		field, host, hint string
+	}{
+		{"host", "sftp://localhost", "URL"},
+		{"host", "localhost:2222", "'port'"},
+		{"host", "user@localhost", "'username'"},
+		{"host", "[::1]:2222", "'port'"},
+		{"host", "[localhost]", "IPv6"},
+		{"host", "[127.0.0.1]", "IPv6"},
+		{"host", "[::1", "IPv6"},
+		{"host", "fe80::1%eth0:2222", "'port'"},
+		{"host", "example.org/path", "URL"},
+		{"host", "two hosts", "bare hostname"},
+		{"connection.host", "sftp://redacted:marker@example.org:2222/path", "URL"},
+		{"connection.host", "example.org:2222", "'connection.port'"},
+		{"connection.host", "redacted:marker@example.org", "'connection.username'"},
+		{"connection.host", "  ", "is required"},
+		{"connection.proxy.host", "ssh://example.org", "URL"},
+		{"connection.proxy.host", "[fe80::1%eth0]:2222", "'connection.proxy.port'"},
+		{"connection.proxy.host", "redacted@jump", "'connection.proxy.username'"},
+		{"connection.proxy.host", "  ", "is required"},
+	} {
+		t.Run(tc.field+"/"+tc.host, func(t *testing.T) {
+			switch tc.field {
+			case "host":
+				setBaseEnv(t)
+				t.Setenv("EASYSFTP_HOST", tc.host)
+			case "connection.host":
+				setHostConfig(t, tc.host, "jump")
+			case "connection.proxy.host":
+				setHostConfig(t, "server", tc.host)
+			}
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), "'"+tc.field+"'") || !strings.Contains(err.Error(), tc.hint) {
+				t.Fatalf("expected %s error mentioning %q, got %v", tc.field, tc.hint, err)
+			}
+			if strings.Contains(err.Error(), tc.host) || strings.Contains(err.Error(), "redacted") || strings.Contains(err.Error(), "marker") {
+				t.Errorf("host value leaked in error: %v", err)
+			}
+		})
+	}
+}
+
+func TestLoadHostNormalization(t *testing.T) {
+	setBaseEnv(t)
+	for _, tc := range []struct{ host, want string }{
+		{"localhost", "localhost"},
+		{"build_box", "build_box"},
+		{"sftp.example.com.", "sftp.example.com."},
+		{"192.0.2.1", "192.0.2.1"},
+		{"::1", "::1"},
+		{"2001:db8::1", "2001:db8::1"},
+		{"fe80::1%eth0", "fe80::1%eth0"},
+		{" [::1] ", "::1"},
+		{"[fe80::1%12]", "fe80::1%12"},
+	} {
+		t.Setenv("EASYSFTP_HOST", tc.host)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("host %q: %v", tc.host, err)
+		}
+		if cfg.Server != tc.want {
+			t.Errorf("host %q became %q, want %q", tc.host, cfg.Server, tc.want)
+		}
+	}
+
+	setHostConfig(t, "[2001:DB8::1]", "[fe80::1%eth0]")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Server != "2001:DB8::1" || cfg.Port != 2222 || cfg.Proxy == nil || cfg.Proxy.Server != "fe80::1%eth0" || cfg.Proxy.Port != 22 {
+		t.Error("expected only the IPv6 brackets to be removed on both hops")
+	}
+}
+
 func TestLoadMissingSourceErrorExplainsTheFix(t *testing.T) {
 	setBaseEnv(t)
 	t.Setenv("EASYSFTP_SOURCE", "")
