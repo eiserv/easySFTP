@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eiserv/easySFTP/v3/internal/autotune"
+	"github.com/eiserv/easySFTP/v3/internal/benchmark"
 	"github.com/eiserv/easySFTP/v3/internal/benchmark/scenario"
 	"github.com/eiserv/easySFTP/v3/internal/benchmark/schema"
 	"github.com/eiserv/easySFTP/v3/internal/benchmark/stats"
@@ -30,14 +31,17 @@ import (
 //
 //   - Honest: the workload comes from internal/benchmark/scenario, the same
 //     tables that built the payloads, so the features are the ones a run would
-//     really compute. The link comes from the sweep's own probes, so the RTT
-//     and the handshake are the ones that sweep saw.
+//     really compute. The link comes from the sweep itself, the RTT from its
+//     probes and the handshake from its cells, so both are the ones that
+//     sweep saw.
 //   - Not a tripwire: only sweeps with at least three repeats per cell are
 //     read (a single-repeat grid is one sample per cell and its "best" is
 //     often noise), and a gap of a few hundred milliseconds on a run of one or
 //     two seconds passes on its absolute size. The issue allows exactly that:
 //     "accepting larger gaps only where setup cost/noise makes the absolute
-//     difference trivial".
+//     difference trivial". A choice the grid measured also has to be shown to
+//     be slower: where its repeats and the best cell's do not separate, the
+//     row is printed and not enforced (see insideNoise).
 //
 // The replay can only score stages 1 and 2. A grid cell is a fixed
 // configuration measured from its first byte, so there is nothing in it for
@@ -64,7 +68,10 @@ import (
 // When this fails after a policy change, read the per-scenario table it
 // prints: it names the cell the policy chose, the cell that won, and the two
 // durations. When it fails after a *new sweep* is stored, the numbers moved
-// and the policy has to be refitted, which is the point.
+// and the policy has to be refitted, which is the point. The v3.9.1 sweep is
+// the one that was not: no constants could pass it, because its failures came
+// from one probe's handshake, a server stall and gaps inside the noise, and
+// what had to change was how a sweep is read (sweep.handshake and insideNoise).
 const (
 	// regretTarget is the issue's own acceptance threshold.
 	regretTarget = 0.15
@@ -112,10 +119,16 @@ func TestPolicyRegretAgainstStoredSweeps(t *testing.T) {
 					ms(at), best.Connections, best.Concurrency, requestOf(best.RequestConcurrency),
 					ms(best.MedianMS), regret*100, group.snapNote(chosen, w))
 
-				if regret > regretTarget && gap > trivialGap {
-					t.Errorf("%s: the policy is %.1f%% (%s) behind the fastest cell, over the %.0f%% target",
-						group.scenario, regret*100, gap.Round(time.Millisecond), regretTarget*100)
+				if regret <= regretTarget || gap <= trivialGap {
+					continue
 				}
+				if group.insideNoise(chosen, best) {
+					t.Logf("%-16s over the %.0f%% target but not enforced: the repeats at these settings and the best cell's do not separate",
+						group.scenario, regretTarget*100)
+					continue
+				}
+				t.Errorf("%s: the policy is %.1f%% (%s) behind the fastest cell, over the %.0f%% target",
+					group.scenario, regret*100, gap.Round(time.Millisecond), regretTarget*100)
 			}
 		})
 	}
@@ -124,7 +137,8 @@ func TestPolicyRegretAgainstStoredSweeps(t *testing.T) {
 // TestTheFixedDefaultsWouldFailThisTest is the control. 1/4/16 is what "auto"
 // resolved to before this package existed, and the point of the exercise is
 // that it is not defensible: if the replay above ever stopped separating the
-// two, it would have stopped measuring anything.
+// two, it would have stopped measuring anything. It reads the sweeps through
+// the same noise rule, so a rule that excused too much would fail here.
 func TestTheFixedDefaultsWouldFailThisTest(t *testing.T) {
 	old := autotune.Settings{Connections: 1, Concurrency: 4, RequestConcurrency: 16}
 	worst := 0.0
@@ -135,7 +149,7 @@ func TestTheFixedDefaultsWouldFailThisTest(t *testing.T) {
 				t.Fatalf("%s: %v", group.scenario, err)
 			}
 			at, ok := group.scoreOf(old, w)
-			if !ok {
+			if !ok || group.insideNoise(old, group.best()) {
 				continue
 			}
 			worst = math.Max(worst, at/group.best().MedianMS-1)
@@ -245,25 +259,61 @@ func storedSweeps(t *testing.T) []sweep {
 	return out
 }
 
-// link is the path that sweep was measured over: the median of its own probes.
-// Those come from cmd/linkprobe, which never goes through the uploader, so
-// they are exactly the numbers a run's own probe would try to reproduce.
+// link is the path that sweep was measured over. The RTT is the median of its
+// own probes, which come from cmd/linkprobe and never go through the uploader;
+// each of those is already the median of a batch of round-trips.
 func (s sweep) link() autotune.Link {
-	var rtts, handshakes []float64
+	var rtts []float64
 	if s.matrix.Link != nil {
 		for _, p := range s.matrix.Link.Probes {
 			if p.RTTMS != nil && p.RTTMS.P50 != nil {
 				rtts = append(rtts, *p.RTTMS.P50)
 			}
-			if p.HandshakeMS != nil {
-				handshakes = append(handshakes, *p.HandshakeMS)
-			}
 		}
 	}
 	return autotune.Link{
 		RTT:       millis(median(rtts)),
-		Handshake: millis(median(handshakes)),
+		Handshake: s.handshake(),
 	}
+}
+
+// handshake is what one SSH connection cost during that sweep: the median over
+// every cell that opened exactly one, which is the handshake a run's own probe
+// measures (the first connection, with nothing else dialing).
+//
+// It used to be the median of the link probes, and a sweep has two of those,
+// one before the grid and one after, each a single dial. The median of two
+// values is one of them, and this file's median takes the higher, so one slow
+// dial decided the link every scenario was replayed against. The v3.9.1 sweep
+// started with a 769 ms one where its 88 single-connection cells measured
+// 401 ms and its own auto runs 374 to 412 ms: the replay then scored 3 to 7
+// connections for deploys that had really opened 4 to 8, and failed three rows
+// on it. v3.9.0 had the same problem on a smaller scale (483 against 413 ms).
+//
+// The probes remain the fallback for a grid without a one-connection column.
+func (s sweep) handshake() time.Duration {
+	var cells, probes []float64
+	for _, c := range s.matrix.Cells {
+		if c.Label != "candidate" || c.Connections != 1 {
+			continue
+		}
+		for _, op := range c.Operations {
+			if op.Name == "ssh_connect" && op.P50MS != nil {
+				cells = append(cells, *op.P50MS)
+			}
+		}
+	}
+	if len(cells) > 0 {
+		return millis(median(cells))
+	}
+	if s.matrix.Link != nil {
+		for _, p := range s.matrix.Link.Probes {
+			if p.HandshakeMS != nil {
+				probes = append(probes, *p.HandshakeMS)
+			}
+		}
+	}
+	return millis(median(probes))
 }
 
 // cellGroup is every cell of one scenario on one link profile, which is the
@@ -417,6 +467,41 @@ func medianOf(cells []schema.Cell) float64 {
 	}
 	sort.Float64s(durations)
 	return durations[len(durations)/2]
+}
+
+// insideNoise reports whether a choice has not been shown to be slower than
+// the best cell, by the rule the benchmark applies to every other pair of
+// medians (benchmark.WithinNoise: the repeats must not overlap, and the delta
+// must clear twice their combined spread).
+//
+// The best cell is the minimum over a few dozen medians of three, so it is
+// biased fast, and the same settings measured twice in one sweep already land
+// up to about a tenth apart. The v3.9.1 'single' row is what that does: 20% behind on
+// 83.5/82.7/65.8 s against 77.7/68.7/68.8 s, where the same two cells come out
+// the other way around in v3.8.7.
+//
+// Only a choice the grid measured at exactly these settings has repeats to
+// compare, so only such a row can be excused. An interpolated estimate has
+// none, and a pool of aliased cells would be excused almost by construction:
+// the more repeats in it, the likelier one of them overlaps.
+func (g cellGroup) insideNoise(s autotune.Settings, best schema.Cell) bool {
+	for _, c := range g.cells {
+		if c.Connections != s.Connections || c.Concurrency != s.Concurrency {
+			continue
+		}
+		if c.RequestConcurrencyUsed == nil || int(*c.RequestConcurrencyUsed) != s.RequestConcurrency {
+			continue
+		}
+		return unseparated(c.DurationsMS, best.DurationsMS)
+	}
+	return false
+}
+
+// unseparated is benchmark.WithinNoise with its null read strictly: where
+// there are too few repeats to say, nothing is excused.
+func unseparated(choice, best []float64) bool {
+	within := benchmark.WithinNoise(choice, best)
+	return within != nil && *within
 }
 
 // corner is one measured cell of a bracket, with the weight interpolation

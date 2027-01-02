@@ -168,9 +168,14 @@ func standardComparison(results []schema.Result, reference string) []schema.Comp
 	return out
 }
 
-// withinNoise answers whether the difference between two builds' medians is
-// inside this host's noise, and null where either build has fewer than two
-// repeats. A candidate inside the noise has not been shown to be faster or
+// withinNoise is WithinNoise for two aggregated builds.
+func withinNoise(candidate, ref schema.Result) *bool {
+	return WithinNoise(candidate.DurationsMS, ref.DurationsMS)
+}
+
+// WithinNoise answers whether the difference between the medians of two sets
+// of repeats is inside this host's noise, and null where either set has fewer
+// than two. A candidate inside the noise has not been shown to be faster or
 // slower, which is the only honest reading of a delta on a shared host.
 //
 // The rule is schema.NoiseRuleSeparated. It replaced "the delta is at most the
@@ -184,8 +189,11 @@ func standardComparison(results []schema.Result, reference string) []schema.Comp
 // about 5% and 0.3%. The repeats are already interleaved (the driver measures
 // every build once per repeat before the next repeat), so slow drift on the
 // line lands on both builds alike.
-func withinNoise(candidate, ref schema.Result) *bool {
-	a, b := ref.DurationsMS, candidate.DurationsMS
+//
+// It is exported for the regret tests in internal/autotune, which ask the same
+// question about a policy's choice and the best cell of a sweep.
+func WithinNoise(candidate, ref []float64) *bool {
+	a, b := ref, candidate
 	if len(a) < 2 || len(b) < 2 {
 		return nil
 	}
