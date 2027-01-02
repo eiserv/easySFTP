@@ -799,10 +799,15 @@ func readRemoteFile(f io.Reader, limit int64, watch *stallWatchdog) ([]byte, err
 // reach. Dropping is the right degradation: the file it named is simply not
 // deleted, and the next successful sync rewrites the manifest from the local
 // tree without it. See issue #223.
+//
+// A key that is not in clean form ("./index.html", "x/../index.html") was not
+// written by easySFTP either. Planned files are keyed by their clean path, so
+// such a key would read as a file that is gone locally, and the delete sweep
+// would remove the real file the same run has just uploaded (issue #386).
 func confineManifest(m manifest, dir string, log Logger) manifest {
 	var dropped []string
 	for rel := range m.Files {
-		if _, err := safeJoin(dir, rel); err != nil {
+		if _, err := safeJoin(dir, rel); err != nil || path.Clean(rel) != rel {
 			dropped = append(dropped, rel)
 		}
 	}
@@ -813,7 +818,7 @@ func confineManifest(m manifest, dir string, log Logger) manifest {
 	for _, rel := range dropped {
 		delete(m.Files, rel)
 	}
-	log.Warningf("sync manifest in %s has %d entry/entries that point outside the deployment (first: %q); ignoring them", dir, len(dropped), dropped[0])
+	log.Warningf("sync manifest in %s has %d entry/entries that point outside the deployment or are not in canonical form (first: %q); ignoring them", dir, len(dropped), dropped[0])
 	return m
 }
 

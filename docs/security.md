@@ -108,8 +108,9 @@ is no longer present locally, so its keys are delete targets. Anything else
 able to write that one file (a CMS upload directory, a second workflow, a
 compromised script, a shared-hosting neighbour) would otherwise be choosing
 where the deploy account deletes. easySFTP confines them: a key that is
-absolute or climbs out of the deployment is ignored with a warning and nothing
-is removed for it, and the same confinement applies to the entry names a server
+absolute, climbs out of the deployment or is not in canonical form (such as
+`./index.html` or `x/../index.html`) is ignored with a warning and nothing is
+removed for it, and the same confinement applies to the entry names a server
 returns from a directory listing during a `clean` scan or the stale-temp sweep.
 The manifest is also read under a size cap and an over-size one is treated as a
 first sync (upload everything, delete nothing). Write access to the manifest

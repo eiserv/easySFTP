@@ -115,6 +115,47 @@ func TestSyncIgnoresManifestEntriesOutsideTheDeployment(t *testing.T) {
 	}
 }
 
+// TestSyncIgnoresManifestKeysThatAreNotClean covers issue #386: a key that
+// only cleans to a planned file never equals it, so the delete sweep used to
+// remove the file the run had just uploaded.
+func TestSyncIgnoresManifestKeysThatAreNotClean(t *testing.T) {
+	for _, key := range []string{"x/../index.html", "./index.html", "sub//a.txt"} {
+		t.Run(key, func(t *testing.T) {
+			srv := sftptest.Start(t)
+			local := t.TempDir()
+			writeTree(t, local, map[string]string{"index.html": "hello", "sub/a.txt": "a"})
+			seedRemoteFile(t, srv, "/www", manifestName, `{
+			  "version": 3,
+			  "files": {
+			    "gone.txt": {"hash": "abc", "size": 1, "mtime": 1},
+			    "`+key+`": {"hash": "def", "size": 1, "mtime": 1}
+			  }
+			}`)
+			seedRemoteFile(t, srv, "/www", "gone.txt", "stale")
+
+			log := &recordingLogger{testLogger: testLogger{t}}
+			stats, err := Run(context.Background(), syncConfig(srv, local), log)
+			if err != nil {
+				t.Fatalf("sync failed: %v", err)
+			}
+			for _, p := range []string{"/www/index.html", "/www/sub/a.txt"} {
+				if !remoteExists(t, srv, p) {
+					t.Errorf("%s was deleted by the run that uploaded it", p)
+				}
+			}
+			if remoteExists(t, srv, "/www/gone.txt") {
+				t.Error("the legitimate manifest entry was not deleted")
+			}
+			if stats.FilesDeleted != 1 {
+				t.Errorf("FilesDeleted = %d, want 1 (only gone.txt)", stats.FilesDeleted)
+			}
+			if !hasWarning(log, "not in canonical form") {
+				t.Errorf("expected a warning naming the key, got %v", log.warnings)
+			}
+		})
+	}
+}
+
 // TestCleanIgnoresListingEntriesOutsideTheDirectory covers the same helper on
 // the other kind of remote-supplied name: what a server answers a directory
 // listing with during the clean-mode scan.
