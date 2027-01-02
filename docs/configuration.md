@@ -200,7 +200,7 @@ sync:
 
 | Field | Required | Default | Description |
 |---|---|---|---|
-| `host` | ✅ | - | Bare hostname or IP address, without a URL scheme. Set `username` and `port` separately. IPv6 works with or without brackets. |
+| `host` | ✅ | - | Bare hostname or IP address, without a URL scheme. Set `username` and `port` separately. IPv6 works with or without brackets. Quote bracketed addresses (`"[::1]"`) because YAML treats a leading `[` as the start of a list. |
 | `port` | | `22` | SSH port. |
 | `username` | ✅ | - | Username for authentication. |
 | `host_key` | ³ | - | SHA256 fingerprint(s): one per line, or as a YAML list. |
