@@ -213,9 +213,36 @@ const (
 	// to the 5 it recorded at +17.5%), so 0.35 sits at the top of that band.
 	// The sweeps since v3.8.7 record a single-stream control of 0.43 to 0.47
 	// MiB/s; moving the prior toward that means refitting this constant with
-	// it, as the two are one fit. Small and deep remain two workloads one constant cannot
-	// pin to the same count on every link; the next sweep that disagrees
-	// should be read as that, not as a reason to edit a test.
+	// it, as the two are one fit.
+	//
+	// The v3.9.1 sweep did not move the value, and could not have: none of
+	// 1,368 pairs of this constant and the prior passed it. Its failures came
+	// from how the sweep was read. The replay took its handshake from the
+	// higher of two link probes, a 769 ms outlier where the sweep's own
+	// one-connection cells measured 401 ms, and three measured gaps were a
+	// server stall or plain noise. The tests now use the cells' median and do
+	// not fail a gap whose repeats do not separate (sweep.handshake and
+	// insideNoise in regret_test.go). The same correction takes v3.9.0 from
+	// 483 to 413 ms, so the slow link that ruled out 7 above was a probe and
+	// not the path. Over v3.8.5, v3.8.7, v3.9.0 and v3.9.1 (387, 422, 413 and
+	// 401 ms), only this value changed:
+	//
+	//	chains   deep      small     mean regret   result
+	//	4        5 5 5 5   4 4 4 4         5.73%   fail (v3.8.7 deep)
+	//	5        5 5 5 5   4 4 4 4         5.73%   pass
+	//	6        5 4 4 4   4 4 4 4         5.42%   pass
+	//	7, 8     4 4 4 4   4 4 4 4         5.35%   pass
+	//	9        4 4 4 4   4 3 4 4         5.59%   pass
+	//	10       4 4 4 4   4 3 3 3         6.55%   fail (small, two sweeps)
+	//
+	// Six stays: it is inside the band, and 0.07 points of mean regret is no
+	// reason to move a constant. At 6 the prior now passes from 0.30 to 0.45
+	// MiB/s, so 0.35 is no longer at the edge of its band either.
+	//
+	// Small and deep remain two workloads one constant cannot pin to the same
+	// count on every link; the next sweep that disagrees should be read as
+	// that, not as a reason to edit a test, unless it can be shown that no
+	// constant passes and the reading is what is wrong, as above.
 	uploadsInFlightPerConnection = 6
 
 	// probesInFlightPerConnection is the same number for bare metadata
@@ -273,9 +300,10 @@ const (
 	// uploadsInFlightPerConnection at 4. The two are a joint fit (see that
 	// constant): re-checked at its refitted 7 over the post-pipelining
 	// sweeps, every prior from 0.28 to 0.56 MiB/s stayed inside the budget.
-	// At 6, the value the v3.9.0 sweep forced, the band is 0.30 to 0.35
-	// MiB/s, so 0.35 is now the top of it; see that constant before moving
-	// either number.
+	// At 6, the value the v3.9.0 sweep led to, the band is 0.30 to 0.45
+	// MiB/s (it read as 0.30 to 0.35 until the replay stopped taking its
+	// handshake from a single probe); see that constant before moving either
+	// number.
 	//
 	// Caveat worth carrying with the number: one host, one 13 ms path, and
 	// shaping.available is false in all 15 stored results. A prior fitted to a

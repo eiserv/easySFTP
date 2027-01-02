@@ -187,12 +187,14 @@ constants are one fit and moving either means re-deriving the other. #230
 moved only the prior, which left the model pricing a 4 KiB file about a third
 above what the sweeps measure; the v3.8.7 sweep then recorded `deep` (400 small
 files) over budget at 5 connections, and the chain count was refitted from 4 to
-7 against the four post-pipelining sweeps. The v3.9.0 sweep (483 ms handshake,
-the slowest stored) then put `small` (300 files) over budget at 3 connections,
-and the count was refitted to 6, the only value besides 5 that passes both
-regret tests. At 6 the prior passes only from 0.30 to 0.35 MiB/s, so moving
-either constant now means re-running both tests with the other. Its comment
-carries the fit and the replay tables.
+7 against the four post-pipelining sweeps. The v3.9.0 sweep then put `small`
+(300 files) over budget at 3 connections, and the count was refitted to 6. That
+second refit answered a 483 ms handshake that was one slow probe (the sweep's
+own cells measured 413 ms); read at the cells' median, every count from 5 to 9
+passes both regret tests, and at 6 the prior passes from 0.30 to 0.45 MiB/s. So
+6 and 0.35 both stay, inside their bands, and moving either constant still means
+re-running both tests with the other. Its comment carries the fit and the replay
+tables.
 
 The acceptance test issue #209 asks for is in two files, because the policy can
 be scored two ways and both are worth having.
@@ -209,8 +211,11 @@ sync row, where interpolation said +29.9% while the sweep's own auto[] block had
 measured the same settings at +9.6%); otherwise the choice is interpolated
 between the cells that bracket it, not snapped to the nearest one: snapping
 broke ties upward, which is usually the faster column, so it flattered the
-policy by construction (issue #228). A sibling test asserts that the old fixed
-1/4/16 would *fail* the replay, so it cannot quietly stop discriminating.
+policy by construction (issue #228). The handshake it replays against is the
+median over the sweep's own one-connection cells, not its two link probes: each
+probe is a single dial, and v3.9.1's first one (769 ms against 401 ms in the
+cells) decided the replay of every scenario. A sibling test asserts that the old
+fixed 1/4/16 would *fail* the replay, so it cannot quietly stop discriminating.
 
 `internal/autotune/recorded_regret_test.go` **reads what a sweep recorded about
 itself**: the `auto[]` block holds the regret the policy actually achieved on
@@ -221,9 +226,20 @@ chooses the settings that row measured. Until a release sweep is stored at three
 repeats this half reports rather than gates, which is why the replay still
 carries the acceptance budget.
 
+In both halves a gap over the budget fails only when it is shown to be real:
+the repeats behind the choice and the best cell's must separate by the rule
+`comparison[].within_noise` uses (`benchmark.WithinNoise`). A row that does not
+is still printed. It applies only where the choice itself was measured, so an
+interpolated or pooled score is never excused. The price is that a real
+regression whose repeats overlap is reported instead of failed; the
+v3.8.7 `deep` gap that drove the refit to 7 is pinned as one it must not excuse.
+
 **Changing a constant in `internal/autotune` means running both**, and a stored
 sweep that fails one means the policy needs refitting, not that the test needs
-relaxing.
+relaxing. The one exception so far is v3.9.1, where a search over both constants
+showed that no pair passed: three rows failed on the probe's handshake, one on a
+server stall that hit 34 consecutive runs, two on noise. Show that first, and
+leave the 15% and 300 ms limits alone.
 
 ## Remembering a measurement between runs (`internal/autocache`)
 

@@ -255,8 +255,9 @@ Five things about it:
 
 The policy itself lives in `internal/autotune` (issues #209 and #215), and its own test
 replays it against every sweep committed here and fails when the regret goes
-over the target. That test is the fast feedback loop; the sweep is the
-measurement it is fitted to.
+over the target and the repeats show the gap to be real (see
+[Reading a delta](#reading-a-delta)). That test is the fast feedback loop; the
+sweep is the measurement it is fitted to.
 
 ### The canary
 

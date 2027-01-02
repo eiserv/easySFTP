@@ -49,6 +49,13 @@ import (
 //     regret describes the settings that run picked, and the policy has been
 //     refitted since (issue #230); holding today's policy to a number produced
 //     by a decision it would no longer make would be scoring the wrong thing.
+//
+// An enforced row over the budget then has to be a real gap: where the auto
+// run's repeats and the best cell's do not separate (benchmark.WithinNoise),
+// the row is printed and does not fail. The v3.9.1 'sync' row is why. It
+// recorded 44.7% at 1/3/16, which is the only sensible choice for three files,
+// from repeats of 906, 20192 and 1357 ms: the middle one ran inside a stretch
+// of 34 consecutive stalled runs. No constant can refit that.
 func TestRecordedAutoRegretOfStoredSweeps(t *testing.T) {
 	rows := storedAutoRows(t)
 	if len(rows) == 0 {
@@ -89,11 +96,17 @@ func TestRecordedAutoRegretOfStoredSweeps(t *testing.T) {
 		if why != "enforced" {
 			continue
 		}
-		if regret > regretTarget && gap > trivialGap {
-			t.Errorf("%s/%s: the policy measured %.1f%% (%s) behind the best cell of that sweep, over the %.0f%% target. "+
-				"This is a measurement of the shipped policy at settings it still chooses, not a replay, so the policy needs refitting",
-				row.sweep, row.auto.Scenario, regret*100, gap.Round(time.Millisecond), regretTarget*100)
+		if regret <= regretTarget || gap <= trivialGap {
+			continue
 		}
+		if unseparated(row.auto.DurationsMS, row.best) {
+			t.Logf("%-34s %-14s over the %.0f%% target but not failed: the repeats %v and the best cell's %v do not separate",
+				row.sweep, row.auto.Scenario, regretTarget*100, row.auto.DurationsMS, row.best)
+			continue
+		}
+		t.Errorf("%s/%s: the policy measured %.1f%% (%s) behind the best cell of that sweep, over the %.0f%% target. "+
+			"This is a measurement of the shipped policy at settings it still chooses, not a replay, so the policy needs refitting",
+			row.sweep, row.auto.Scenario, regret*100, gap.Round(time.Millisecond), regretTarget*100)
 	}
 	if enforced == 0 {
 		t.Logf("no stored row is enforceable yet: the %d rows above were measured either below %d repeats or at settings "+
@@ -101,11 +114,66 @@ func TestRecordedAutoRegretOfStoredSweeps(t *testing.T) {
 	}
 }
 
-// autoRow is one auto[] entry together with the sweep it came from.
+// TestTheNoiseRuleStillFailsARealGap pins what the noise rule may and may not
+// excuse, on the repeats of rows that have been over the budget. They are
+// written out rather than read from benchmarks/, because a sweep moves to the
+// archive a few releases after it was stored.
+func TestTheNoiseRuleStillFailsARealGap(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		choice, best []float64
+		excused      bool
+	}{
+		// 17.5% behind, and the reason the chain count was refitted in #368. A
+		// rule that lets this one pass has stopped being a gate.
+		{"v3.8.7 deep, 5/64/16 against 4/128", []float64{7682, 7721, 7833}, []float64{6568, 6940, 6571}, false},
+		{"v3.9.1 sync, 1/3/16 against 1/32", []float64{906, 20192, 1357}, []float64{890, 939, 938}, true},
+		{"v3.9.1 small, 4/64/16 against 4/128", []float64{3963, 4286, 3834}, []float64{4372, 3408, 3403}, true},
+		{"v3.9.1 single, 64 requests against 16", []float64{83518, 82740, 65755}, []float64{77739, 68675, 68842}, true},
+		// No best cell, or one without repeats, is not evidence of noise.
+		{"nothing to compare against", []float64{7682, 7721, 7833}, nil, false},
+	} {
+		if got := unseparated(tc.choice, tc.best); got != tc.excused {
+			t.Errorf("%s: excused = %v, want %v", tc.name, got, tc.excused)
+		}
+	}
+}
+
+// TestTheReplayLinkIgnoresOneSlowDial is the v3.9.1 sweep in miniature: two
+// probes, the first of them an outlier, around cells that agree with each
+// other.
+func TestTheReplayLinkIgnoresOneSlowDial(t *testing.T) {
+	cell := func(label string, connections int, handshake float64) schema.Cell {
+		return schema.Cell{Label: label, Connections: connections,
+			Operations: []schema.Operation{{Name: "ssh_connect", P50MS: &handshake}}}
+	}
+	slow, normal := 768.52, 464.2
+	s := sweep{matrix: schema.Matrix{
+		Link: &schema.Link{Probes: []schema.Probe{{HandshakeMS: &slow}, {HandshakeMS: &normal}}},
+		Cells: []schema.Cell{
+			cell("candidate", 1, 390), cell("candidate", 1, 401), cell("candidate", 1, 619),
+			// Dials that compete with each other, and another build's, are not
+			// the handshake the policy is given.
+			cell("candidate", 8, 900), cell("candidate", 8, 900), cell("baseline", 1, 900), cell("baseline", 1, 900),
+		},
+	}}
+	if got, want := s.link().Handshake, 401*time.Millisecond; got != want {
+		t.Errorf("handshake = %s, want the one-connection cells' median %s", got, want)
+	}
+
+	s.matrix.Cells = nil
+	if got := s.link().Handshake; got != millis(slow) && got != millis(normal) {
+		t.Errorf("without cells the handshake = %s, want one of the probes", got)
+	}
+}
+
+// autoRow is one auto[] entry together with the sweep it came from and the
+// repeats of the cell its regret was measured against.
 type autoRow struct {
 	sweep   string
 	repeats int
 	auto    schema.Auto
+	best    []float64
 }
 
 // storedAutoRows reads every auto[] row under benchmarks/matrix that carries
@@ -152,7 +220,7 @@ func storedAutoRows(t *testing.T) []autoRow {
 			if repeats == 0 {
 				repeats = m.Repeats
 			}
-			out = append(out, autoRow{sweep: name, repeats: repeats, auto: a})
+			out = append(out, autoRow{sweep: name, repeats: repeats, auto: a, best: bestRepeats(m.Cells, a)})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -162,6 +230,22 @@ func storedAutoRows(t *testing.T) []autoRow {
 		return out[i].auto.Scenario < out[j].auto.Scenario
 	})
 	return out
+}
+
+// bestRepeats is every repeat of the cell an auto[] row names as its best. The
+// row itself only keeps that cell's median. Nil when the cell is not there,
+// which excuses nothing.
+func bestRepeats(cells []schema.Cell, a schema.Auto) []float64 {
+	for _, c := range cells {
+		if c.Label != "candidate" || c.Scenario != a.Scenario || c.LinkProfile != a.LinkProfile ||
+			c.Connections != a.Best.Connections || c.Concurrency != a.Best.Concurrency {
+			continue
+		}
+		if requestOf(c.RequestConcurrency) == requestOf(a.Best.RequestConcurrency) {
+			return c.DurationsMS
+		}
+	}
+	return nil
 }
 
 // chosenSettings is what the run resolved its three knobs to before the
