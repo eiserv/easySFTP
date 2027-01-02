@@ -5,6 +5,17 @@ New entries are generated automatically by [Release Please](https://github.com/g
 from [Conventional Commits](https://www.conventionalcommits.org/); this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.9.2](https://github.com/eiserv/easySFTP/compare/v3.9.1...v3.9.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **config:** validate host inputs before connecting ([#405](https://github.com/eiserv/easySFTP/issues/405)) ([73fd6c9](https://github.com/eiserv/easySFTP/commit/73fd6c91b530fb1eee97f7a39b65afbbc7d226f7))
+* **exclude:** read a "]" right after a class negation as a member ([#400](https://github.com/eiserv/easySFTP/issues/400)) ([7be7ce9](https://github.com/eiserv/easySFTP/commit/7be7ce9b960fca660bd601042b544685a0b9cf31))
+* let a second Ctrl-C end a run that hangs after it was cancelled ([#402](https://github.com/eiserv/easySFTP/issues/402)) ([af87793](https://github.com/eiserv/easySFTP/commit/af877939b47e36205a859dbb705c2b2dca098a8a))
+* **sync:** ignore manifest keys that are not in canonical form ([#399](https://github.com/eiserv/easySFTP/issues/399)) ([1a91101](https://github.com/eiserv/easySFTP/commit/1a9110160575bdc79cbc9d6e2e11b9d659c25791))
+* **uploader:** retry a file whose chmod or time change loses the connection ([#401](https://github.com/eiserv/easySFTP/issues/401)) ([eaaedd3](https://github.com/eiserv/easySFTP/commit/eaaedd30bf4077eb6e19d75d6ea5ffd3a87ac508))
+
 ## [3.9.1](https://github.com/eiserv/easySFTP/compare/v3.9.0...v3.9.1) (2026-12-25)
 
 
